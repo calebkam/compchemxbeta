@@ -10,8 +10,11 @@ function create(host, THREE) {
   ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); host.appendChild(ren.domElement); ren.domElement.style.display = 'block';
   scene.add(new T.AmbientLight(0xffffff, .65)); const dl = new T.DirectionalLight(0xffffff, .8); dl.position.set(3, 5, 6); scene.add(dl);
   const grp = new T.Group(); scene.add(grp);
-  let model = null, an = null, sel = -1, spin = false, rotX = .35, rotY = -.5, dist = 9, radius = 3;
-  const opt = { lp: true, bond: false, pi: true, poly: true, dip: true, ang: true, labels: true, style: 'ball' };
+  const Q0 = () => new T.Quaternion().setFromEuler(new T.Euler(.35, -.5, 0));
+  grp.quaternion.copy(Q0());
+  const turn = (ax, ay) => { const q = new T.Quaternion().setFromEuler(new T.Euler(ax, ay, 0, 'YXZ')); grp.quaternion.premultiply(q).normalize(); };
+  let model = null, an = null, sel = -1, spin = false, dist = 9, radius = 3;
+  const opt = { lp: true, bond: false, pi: true, poly: true, dip: true, bdip: true, ang: true, labels: true, style: 'ball' };
   const items = [], atomMeshes = [], v = (a) => new T.Vector3(a[0], a[1], a[2]);
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
   function clear() { while (grp.children.length) { const o = grp.children.pop(); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) { if (x.material.map) x.material.map.dispose(); x.material.dispose(); } }); } atomMeshes.length = 0; }
@@ -43,6 +46,7 @@ function create(host, THREE) {
       if (frac) { const dm = new T.MeshPhongMaterial({ color: 0xb8b2a6, transparent: true, opacity: .4 }); grp.add(cyl(a.clone().addScaledVector(off, .2), c.clone().addScaledVector(off, .2), rr * .8, dm)); }
     });
     if (opt.lp) A.forEach((a, i) => {
+      if (!(an && an[i] && an[i].center)) return;
       (a.lp || []).forEach(d => grp.add(lobe(P[i].clone().addScaledVector(v(d).normalize(), (RAD[a.el] || .4) * .55), d, .95, .42, orange, .38)));
       (a.rad || []).forEach(d => grp.add(lobe(P[i].clone().addScaledVector(v(d).normalize(), (RAD[a.el] || .4) * .55), d, .8, .3, 0xffdd55, .45)));
     });
@@ -69,23 +73,35 @@ function create(host, THREE) {
         const s = sprite(g.deg.toFixed(1) + '°', css('--accent')); s.position.copy(P[sel]).addScaledVector(m, 1.05); grp.add(s);
         const arc = []; for (let t = 0; t <= 12; t++) { const q = u.clone().lerp(w, t / 12).normalize().multiplyScalar(.7); arc.push(q.add(P[sel])); } grp.add(new T.Line(new T.BufferGeometry().setFromPoints(arc), new T.LineBasicMaterial({ color: new T.Color(css('--accent')) }))); });
     }
-    if (opt.dip && an && an.dipole && an.dipole.polar) {
-      const d = v(an.dipole.vector).normalize(), c = new T.Vector3(); P.forEach(p => c.add(p)); c.multiplyScalar(1 / P.length); const L = Math.min(2.6, 1 + an.dipole.magnitude);
-      const a = c.clone().addScaledVector(d, -L / 2), b = c.clone().addScaledVector(d, L / 2), mat = new T.MeshPhongMaterial({ color: 0xff4d8d });
-      grp.add(cyl(a, b, .06, mat)); const h = new T.Mesh(new T.ConeGeometry(.17, .42, 16), mat); h.position.copy(b); h.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d); grp.add(h);
-      const s = sprite('δ+ → δ−', '#ff4d8d'); s.position.copy(c).addScaledVector(d, -L / 2 - .2).add(new T.Vector3(0, .35, 0)); grp.add(s);
+    const dp = an && an.dipole;
+    const arrow = (a, b, rad, color, head) => { const mat = new T.MeshPhongMaterial({ color }), d = b.clone().sub(a), L = d.length(); if (L < 1e-3) return; d.normalize();
+      const tip = b.clone().addScaledVector(d, -head * 1.9); grp.add(cyl(a, tip, rad, mat)); const h = new T.Mesh(new T.ConeGeometry(head, head * 2.2, 16), mat); h.position.copy(b.clone().addScaledVector(d, -head * 1.1)); h.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d); grp.add(h); };
+    if (opt.bdip && dp) dp.bonds.forEach(bd => {          /* one pink arrow per polar bond, beside the bond, pointing to the delta-minus end */
+      if (bd.d < .4) return; const a = P[bd.a], c = P[bd.b], d = c.clone().sub(a), L = d.length(); d.normalize();
+      let off = new T.Vector3(0, 1, 0).cross(d); if (off.lengthSq() < 1e-4) off = new T.Vector3(1, 0, 0).cross(d); off.normalize();
+      const ra = (RAD[A[bd.a].el] || .4), rc = (RAD[A[bd.b].el] || .4), s0 = Math.min(L * .3, ra + .12), s1 = Math.min(L * .3, rc + .12), o = off.multiplyScalar(.42);
+      arrow(a.clone().addScaledVector(d, s0).add(o), c.clone().addScaledVector(d, -s1).add(o), .035, 0xff4d9a, .1);
+      const tail = new T.Mesh(new T.SphereGeometry(.07, 10, 8), new T.MeshPhongMaterial({ color: 0xff4d9a })); tail.position.copy(a.clone().addScaledVector(d, s0).add(o)); grp.add(tail); });
+    if (opt.dip && dp && dp.polar) {                      /* net dipole in green, drawn clear of the atoms */
+      const d = v(dp.vector).normalize(), c = new T.Vector3(); P.forEach(p => c.add(p)); c.multiplyScalar(1 / P.length);
+      let perp = new T.Vector3(0, 1, 0).cross(d); if (perp.lengthSq() < 1e-4) perp = new T.Vector3(1, 0, 0).cross(d); perp.normalize();
+      let best = perp, bx = 1e9; for (let k = 0; k < 12; k++) { const q = perp.clone().applyAxisAngle(d, k * Math.PI / 6); let e = 0; P.forEach(p => e = Math.max(e, p.clone().sub(c).dot(q))); if (e < bx) { bx = e; best = q; } }
+      let lo = 1e9, hi = -1e9; P.forEach(p => { const t = p.clone().sub(c).dot(d); lo = Math.min(lo, t); hi = Math.max(hi, t); });
+      const mid = c.clone().addScaledVector(d, (lo + hi) / 2).addScaledVector(best, bx + .95), L = Math.max(2.2, hi - lo + .9);
+      arrow(mid.clone().addScaledVector(d, -L / 2), mid.clone().addScaledVector(d, L / 2), .07, 0x38d17a, .2);
+      const s = sprite('net μ', '#38d17a'); s.position.copy(mid).addScaledVector(best, .5); grp.add(s);
     }
     radius = P.reduce((m, p) => Math.max(m, p.length()), 1) + 1.6; dist = Math.max(6, radius * 1.9);
   }
   function size() { const w = host.clientWidth || 300, h = host.clientHeight || 300; ren.setSize(w, h, false); ren.domElement.style.width = w + 'px'; ren.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); }
-  function frame() { grp.rotation.set(rotX, rotY, 0); cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0); ren.render(scene, cam); }
+  function frame() { cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0); ren.render(scene, cam); }
   let raf = 0, last = 0, alive = true;
-  function loop(t) { if (!alive) return; raf = requestAnimationFrame(loop); if (spin) rotY += (t - last) * .0006; last = t; frame(); }
+  function loop(t) { if (!alive) return; raf = requestAnimationFrame(loop); if (spin) turn(0, (t - last) * .0006); last = t; frame(); }
   raf = requestAnimationFrame(loop);
   /* interaction: drag rotate, wheel zoom, click select */
   let down = null, moved = 0; const el = ren.domElement; el.style.touchAction = 'none';
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; moved = 0; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); rotY += dx * .01; rotX += dy * .01; rotX = Math.max(-1.5, Math.min(1.5, rotX)); down = { x: e.clientX, y: e.clientY }; });
+  el.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); turn(dy * .01, dx * .01); down = { x: e.clientX, y: e.clientY }; });
   el.addEventListener('pointerup', e => { if (moved < 5) pick(e); down = null; });
   el.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(3, Math.min(60, dist * (e.deltaY > 0 ? 1.08 : .92))); }, { passive: false });
   const ray = new T.Raycaster();
@@ -93,7 +109,7 @@ function create(host, THREE) {
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(size) : null; if (ro) ro.observe(host); size();
   const api = {
     load(m, analysis) { model = m; an = analysis ? analysis.atoms : null; if (an) an.dipole = analysis.polarity; sel = -1; build(); },
-    select(i) { sel = i; build(); }, set(k, val) { opt[k] = val; build(); }, setSpin(b) { spin = b; }, reset() { rotX = .35; rotY = -.5; dist = Math.max(6, radius * 1.9); },
+    select(i) { sel = i; build(); }, set(k, val) { opt[k] = val; build(); }, setSpin(b) { spin = b; }, reset() { grp.quaternion.copy(Q0()); dist = Math.max(6, radius * 1.9); },
     rebuild: build, resize: size, opt, png() { frame(); return ren.domElement.toDataURL('image/png'); },
     dispose() { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect(); clear(); ren.dispose(); el.remove(); },
   };

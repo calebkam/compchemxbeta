@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.4.0" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.4.1" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.4.0"></script>
-<script src="../shared/brand.js?v=0.4.0"></script>
-<script src="../shared/versions.js?v=0.4.0"></script>
+<script src="../shared/theme.js?v=0.4.1"></script>
+<script src="../shared/brand.js?v=0.4.1"></script>
+<script src="../shared/versions.js?v=0.4.1"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -89,6 +89,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), about: "Browser-based computational chemistry: draw molecules, dock them into proteins and predict their NMR spectra. Everything runs in your browser.", rel: [
+    ["0.4.1", "2026-11-27", ["Shape: the molecule can now be rotated freely in any direction, including all the way over the vertical axis (the view used to stop short).","Shape: lone pairs are drawn only on central atoms (atoms with two or more neighbours), not on terminal atoms.","Shape: two dipole views. Bond dipoles (pink) show an arrow beside each polar bond pointing to the more electronegative atom; the net dipole (green) is drawn clear of the atoms so it no longer cuts through them. Each has its own checkbox."]],
     ["0.4.0", "2026-11-27", ["New tool (beta), CompChemX Shape: draw a molecule in the embedded Draw editor and get its Lewis structure, VSEPR geometry and a 3D electron-domain view that update as you draw.","Shape: Lewis structure with valence-electron count, lone pairs, formal charges, octet check (expanded, deficient, radical) and resonance forms found by electron pushing (carbonate, nitro, ozone, benzene Kekulé forms), with the major forms marked.","Shape: VSEPR analysis for every central atom: AXnEm label, electron geometry, molecular shape and hybridisation, from linear to pentagonal bipyramidal, including hypervalent and noble-gas centres (SF4, ClF3, XeF2, XeF4, SF6, PCl5, ICl4-). Angles come from a weighted electron-domain repulsion model (water 104.5°, ammonia 107°).","Shape: 3D view with translucent lone-pair lobes, optional bond-domain lobes, pi clouds above and below double and triple bonds, the electron-domain polyhedron, angle arcs with values and a dipole arrow. Click an atom to choose the centre; ball-and-stick, stick or wire; spin, reset view and PNG.","Shape: polarity from summed bond dipoles in the 3D geometry (qualitative). Ring systems are built with the Dock force field; transition-metal complexes are not supported."]],
     ["0.3.3", "2026-11-27", ["NMR: fixed the zoom hint overlapping the integral labels under the spectrum. The hint now has its own line below them."]],
     ["0.3.2", "2026-11-27", ["NMR: new page layout. The spectrum is resizable: drag the bar between the spectrum and the peak table (or use the arrow keys on it), and drag the bar between the editor and the spectrum to widen or narrow either side. Double-click a bar to reset it. Sizes are remembered.","NMR: the Draw editor now sits as a tall vertical column at its full natural size and scrolls when you hover over it (the mouse wheel over the drawing area still zooms the drawing)."]],

@@ -28,7 +28,7 @@ See `PUBLISHING.md`. In short: upload the files through the GitHub website, then
 
 ## Version numbers
 
-All version numbers live in `shared/versions.js` (site and Shape 0.4.0, others 0.3.3): one per tool plus `site` for the home page. Add a matching entry to `changelog/index.html` with every release. Bump the number when you change that tool. Each tool page shows its number beside the theme button, and the home page shows its own number next to the title and each tool's number on its card.
+All version numbers live in `shared/versions.js` (site and Shape 0.4.1, others 0.3.3): one per tool plus `site` for the home page. Add a matching entry to `changelog/index.html` with every release. Bump the number when you change that tool. Each tool page shows its number beside the theme button, and the home page shows its own number next to the title and each tool's number on its card.
 
 ## Adding a tool
 

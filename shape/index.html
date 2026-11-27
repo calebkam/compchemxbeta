@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title data-brand="shape">CompChemX Shape</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.4.0" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.4.1" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.4.0"></script>
-<script src="../shared/brand.js?v=0.4.0"></script>
-<script src="../shared/versions.js?v=0.4.0"></script>
+<script src="../shared/theme.js?v=0.4.1"></script>
+<script src="../shared/brand.js?v=0.4.1"></script>
+<script src="../shared/versions.js?v=0.4.1"></script>
 <script src="../shared/vendor/three.min.js"></script>
 <style>
 :root{
@@ -123,13 +123,14 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--accent-soft)}tr.row.sel t
         <label class="chk"><input type="checkbox" data-o="pi" checked> π clouds</label>
         <label class="chk"><input type="checkbox" data-o="poly" checked> Polyhedron</label>
         <label class="chk"><input type="checkbox" data-o="ang" checked> Angles</label>
-        <label class="chk"><input type="checkbox" data-o="dip" checked> Dipole</label>
+        <label class="chk"><input type="checkbox" data-o="bdip" checked> <span style="color:#ff4d9a">Bond dipoles</span></label>
+        <label class="chk"><input type="checkbox" data-o="dip" checked> <span style="color:#38d17a">Net dipole</span></label>
         <label class="chk"><input type="checkbox" data-o="labels" checked> Labels</label>
         <div class="tools"><button class="btn sm" id="b-spin">Spin</button><button class="btn sm" id="b-reset">Reset view</button><button class="btn sm" id="b-png">PNG</button></div>
       </div>
       <div id="vis">
         <div id="lewbox"><svg id="lew" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg><div id="lewbar"><button class="btn sm" id="r-prev" title="Previous resonance form">◂</button><span id="r-lab">Lewis structure</span><button class="btn sm" id="r-next" title="Next resonance form">▸</button></div></div>
-        <div id="vbox"><div id="v3"></div><div id="vmsg">Draw a molecule to begin.</div><div id="vhint">Drag to rotate · wheel to zoom · click an atom to show its geometry</div></div>
+        <div id="vbox"><div id="v3"></div><div id="vmsg">Draw a molecule to begin.</div><div id="vhint">Drag to rotate freely · wheel to zoom · click an atom to show its geometry</div></div>
       </div>
       <div class="split h" id="sp-h" role="separator" aria-orientation="horizontal" aria-label="Resize the analysis" tabindex="0" title="Drag to resize · double-click to reset"></div>
       <div id="anabox"><div id="sum"></div><table><thead><tr><th>Atom</th><th>AXₙEₘ</th><th>Electron geometry</th><th>Molecular shape</th><th>Hyb.</th><th class="n">Angles (this model)</th></tr></thead><tbody id="tb"></tbody></table><div id="notes"></div></div>
@@ -137,10 +138,10 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--accent-soft)}tr.row.sel t
   </div>
 </div>
 <div id="toast" hidden></div>
-<script src="../dock/chem.js?v=0.4.0"></script>
-<script src="shape.js?v=0.4.0"></script>
-<script src="viewer.js?v=0.4.0"></script>
-<script src="app.js?v=0.4.0"></script>
-<script src="../shared/nav.js?v=0.4.0"></script>
+<script src="../dock/chem.js?v=0.4.1"></script>
+<script src="shape.js?v=0.4.1"></script>
+<script src="viewer.js?v=0.4.1"></script>
+<script src="app.js?v=0.4.1"></script>
+<script src="../shared/nav.js?v=0.4.1"></script>
 </body>
 </html>
