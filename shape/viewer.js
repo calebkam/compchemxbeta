@@ -14,7 +14,7 @@ function create(host, THREE) {
   grp.quaternion.copy(Q0());
   const turn = (ax, ay) => { const q = new T.Quaternion().setFromEuler(new T.Euler(ax, ay, 0, 'YXZ')); grp.quaternion.premultiply(q).normalize(); };
   let model = null, an = null, sel = -1, spin = false, dist = 9, radius = 3;
-  const opt = { lp: true, bond: false, pi: true, poly: true, dip: true, bdip: true, ang: true, labels: true, style: 'ball' };
+  const opt = { lp: true, bond: false, pi: false, poly: false, dip: true, bdip: true, ang: false, labels: true, style: 'ball' };
   const items = [], atomMeshes = [], v = (a) => new T.Vector3(a[0], a[1], a[2]);
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
   function clear() { while (grp.children.length) { const o = grp.children.pop(); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) { if (x.material.map) x.material.map.dispose(); x.material.dispose(); } }); } atomMeshes.length = 0; }
@@ -36,7 +36,7 @@ function create(host, THREE) {
     A.forEach((a, i) => {
       const r = (RAD[a.el] || .45) * (ball ? 1 : .55) * (opt.style === 'wire' ? .3 : 1), m = new T.Mesh(new T.SphereGeometry(r, 24, 18), new T.MeshPhongMaterial({ color: COL[a.el] || 0xcc66cc, shininess: 60, emissive: i === sel ? 0x553322 : 0 }));
       m.position.copy(P[i]); m.userData.atom = i; grp.add(m); atomMeshes.push(m);
-      if (opt.labels && a.el !== 'H') { const s = sprite(a.el + (a.q ? (Math.abs(a.q) > 1 ? Math.abs(a.q) : '') + (a.q > 0 ? '+' : '−') : ''), '#' + (COL[a.el] ? new T.Color(COL[a.el]).lerp(new T.Color(css('--fg')), .5).getHexString() : 'fff')); s.position.copy(P[i]).add(new T.Vector3(0, r + .38, 0)); grp.add(s); }
+      if (opt.labels && a.el !== 'H') { const s = sprite(a.el + (a.q ? (Math.abs(a.q) > 1 ? Math.abs(a.q) : '') + (a.q > 0 ? '+' : '−') : ''), '#' + (COL[a.el] ? new T.Color(COL[a.el]).lerp(new T.Color(css('--fg')), .5).getHexString() : 'fff')); s.position.copy(P[i]); s.scale.multiplyScalar(.7); grp.add(s); }
     });
     model.bonds.forEach(b => {
       const n = Math.max(1, Math.round(b.order)), a = P[b.a], c = P[b.b], d = c.clone().sub(a).normalize();
