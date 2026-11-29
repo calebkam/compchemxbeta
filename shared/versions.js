@@ -1,11 +1,4 @@
-/* One place for every version number. Bump a tool's number when you change that tool, and "site" when you change the home page.
-   Keys match the folder names. Site and Shape are at 0.4.2 (beta); Draw, Dock and NMR are unchanged at 0.3.3. */
-window.CP_VERSIONS = {
-  site: '0.4.2',
-  'draw': '0.3.3',
-  'dock': '0.3.3',
-  'nmr': '0.3.3',
-  'shape': '0.4.2'
-};
+/* One version number for the whole platform. Any new feature or update bumps it (X.Y.Z, see the changelog). Individual tools carry no number of their own. */
+window.CP_VERSIONS = { site: '0.6.3' };
 /* Display text: a number such as "0.2.1" is shown as "v0.2.1". */
 window.cpVer = function (v) { return /^\d/.test(v) ? 'v' + v : v; };

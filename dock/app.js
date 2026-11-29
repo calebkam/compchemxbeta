@@ -42,7 +42,7 @@ const A = {
   step: 'draw', ligs: [], sel: null, nextId: 1, live: { comps: [], err: '' }, imported: 0,
   recAtoms: null, recName: '', chains: [], selChains: new Set(), hets: [], keepHet: new Set(), rec: null, pockets: [], pocketSel: -1,
   box: null, boxMode: 'auto', example: null, results: {}, running: false, cancel: false, progress: null, log: [], pose: { id: null, mode: 0 },
-  vw: { inter: true, H: true, trace: true, box: true, key: true, surf: false, only: false }, keyRes: new Map(), keyNear: new Set(), keyOff: new Set(), keyDist: 4, posePts: null, viewer: null, viewerErr: '', busy: '',
+  vw: { inter: true, H: true, trace: true, box: true, key: true, surf: false, only: false, surfMode: 'elem' }, keyRes: new Map(), keyNear: new Set(), keyOff: new Set(), keyDist: 4, posePts: null, viewer: null, viewerErr: '', busy: '',
   natives: [], check: null,
   o: { selfFirst: false, scMeasure: 'rmsd', runs: 32, effort: 1, modes: 9, rangeKJ: 12.6, spacing: 0.375, sd: 100, cg: 10, step: 0.02, conf: 10, conv: true }
 };
@@ -86,7 +86,7 @@ function blMolfile() { const w = blWin(); if (!w) return null; try { if (typeof 
 async function loadMolvex() {
   BL.frame.addEventListener('load', () => { BL.ready = true; syncBLTheme(); poll(); });
   try { const r = await fetch('../draw/index.html'); if (!r.ok) throw new Error('HTTP ' + r.status); BL.frame.srcdoc = await r.text(); }
-  catch (e) { BL.err = 'The CompChemX Draw editor could not be loaded (' + e.message + ').'; renderPanel(); }
+  catch (e) { BL.err = 'The CCX Draw editor could not be loaded (' + e.message + ').'; renderPanel(); }
 }
 function syncBLTheme() { const w = blWin(); try { if (w && w.document) { w.document.documentElement.dataset.theme = dark() ? 'dark' : 'light'; } } catch (e) {} }
 function parseLive(t) {
@@ -387,9 +387,21 @@ function keyPanel() {
 const VDW = { C: 1.7, N: 1.55, O: 1.52, S: 1.8, P: 1.8, F: 1.47, Cl: 1.75, Br: 1.85, Zn: 1.4, Mg: 1.4, Fe: 1.4, Ca: 1.7 };
 const onlyOn = () => A.vw.only && !!A.rec && effectiveKeys().eff.size > 0;
 let surfJob = 0;
+/* hydrophobicity and charge colouring of the surface, shared with the Protein tool (../protein/surface.js) */
+const CHG = { K: { NZ: 1 }, R: { NH1: 0.5, NH2: 0.5 }, D: { OD1: -0.5, OD2: -0.5 }, E: { OE1: -0.5, OE2: -0.5 }, H: { ND1: 0.055, NE2: 0.055 } };
+function surfRecolor(rec) {
+  const mode = A.vw.surfMode; if (mode === 'elem' || !window.Surface || !window.PDB) return null;
+  return P => {
+    const surf = { pos: Float32Array.from(P), nV: P.length / 3 };
+    if (mode === 'hydro') { const at = []; for (let i = 0; i < rec.n; i++) { const m = rec.meta[i]; if (m.het || m.el === 'H') continue; const aa = PDB.T2O[m.res]; if (aa) at.push({ x: rec.X[3*i], y: rec.X[3*i+1], z: rec.X[3*i+2], aa }); } return Surface.hydrophobicColors(surf, at).col; }
+    const sites = []; for (let i = 0; i < rec.n; i++) { const m = rec.meta[i]; if (m.het) continue; const aa = PDB.T2O[m.res], q = aa && CHG[aa] && CHG[aa][m.name]; if (q) sites.push({ x: rec.X[3*i], y: rec.X[3*i+1], z: rec.X[3*i+2], q }); }
+    return Surface.electrostaticColors(surf, sites).col;
+  };
+}
+const SURF_MODES = [['elem', 'Element'], ['hydro', 'Hydrophobicity'], ['elec', 'Charge']];
 function drawSurface(V) {
   const b = A.box; if (!A.rec || !A.vw.surf || onlyOn() || !b) { surfJob++; V.clearLayer('surf'); return; }
-  const key = [A.rec.n, ...b.c, ...b.s].map(v => typeof v === 'number' ? v.toFixed(2) : v).join('|');
+  const key = [A.rec.n, A.vw.surfMode, ...b.c, ...b.s].map(v => typeof v === 'number' ? v.toFixed(2) : v).join('|');
   if (V.layers.surf && V.layers.surf.__key === key) return;
   const job = ++surfJob; toast('Building surface…');
   setTimeout(() => { // let the toast paint first; the build blocks for a second or two
@@ -397,7 +409,7 @@ function drawSurface(V) {
     const m = 20, lo = [0, 1, 2].map(q => b.c[q] - b.s[q] / 2 - m), hi = [0, 1, 2].map(q => b.c[q] + b.s[q] / 2 + m), rec = A.rec, pts = [], rad = [], cls = [], CL = { N: 1, O: 2, S: 3 };
     for (let i = 0; i < rec.n; i++) { const t = rec.meta[i]; if (t.el === 'H') continue; const x = rec.X[3*i], y = rec.X[3*i+1], z = rec.X[3*i+2];
       if (x < lo[0] - 5 || x > hi[0] + 5 || y < lo[1] - 5 || y > hi[1] + 5 || z < lo[2] - 5 || z > hi[2] + 5) continue; pts.push(x, y, z); rad.push(VDW[t.el] || 1.7); cls.push(CL[t.el] || 0); }
-    V.surface('surf', new Float32Array(pts), new Float32Array(rad), lo, hi, { h: 0.6, cls: Uint8Array.from(cls) });
+    V.surface('surf', new Float32Array(pts), new Float32Array(rad), lo, hi, { h: 0.6, cls: Uint8Array.from(cls), recolor: surfRecolor(rec) });
     if (V.layers.surf) V.layers.surf.__key = key; const tt = $('#toast'); if (tt) tt.hidden = true;
   }, 30);
 }
@@ -444,7 +456,7 @@ function refreshView() {
   if (draw) return;
   const V = ensureViewer(); if (!V) { empty.hidden = false; empty.textContent = A.viewerErr; return; } V.dark = dark(); V.resize();
   const tb = (t, fn, on) => h('button', { cls: 'btn sm' + (on ? ' pri' : ''), text: t, on: { click: fn } });
-  tools.append(tb('Reset view', () => { V.resetRotation(); refreshView(); }), tb('H', () => { A.vw.H = !A.vw.H; refreshView(); }, A.vw.H), ...(A.step === 'res' ? [tb('Interactions', () => { A.vw.inter = !A.vw.inter; refreshView(); }, A.vw.inter)] : []), tb('Protein', () => { A.vw.trace = !A.vw.trace; refreshView(); }, A.vw.trace), tb('Box', () => { A.vw.box = !A.vw.box; refreshView(); }, A.vw.box), ...(A.rec ? [...(A.vw.surf ? [h('span', { cls: 'chip', text: 'Cut' }), h('input', { type: 'range', min: -12, max: 12, step: 0.5, value: V.cut, title: 'Cut depth through the surface', 'aria-label': 'Surface cut depth', style: 'width:84px;accent-color:var(--accent)', on: { input: e => { V.cut = +e.target.value; V.dirty = true; } } })] : []), tb('Surface', () => { A.vw.surf = !A.vw.surf; refreshView(); }, A.vw.surf), tb('Selected only', () => { if (!effectiveKeys().eff.size) { toast('Highlight some residues first.'); return; } A.vw.only = !A.vw.only; refreshView(); }, A.vw.only), tb('Key', () => { A.vw.key = !A.vw.key; refreshView(); }, A.vw.key)] : []),
+  tools.append(tb('Reset view', () => { V.resetRotation(); refreshView(); }), tb('H', () => { A.vw.H = !A.vw.H; refreshView(); }, A.vw.H), ...(A.step === 'res' ? [tb('Interactions', () => { A.vw.inter = !A.vw.inter; refreshView(); }, A.vw.inter)] : []), tb('Protein', () => { A.vw.trace = !A.vw.trace; refreshView(); }, A.vw.trace), tb('Box', () => { A.vw.box = !A.vw.box; refreshView(); }, A.vw.box), ...(A.rec ? [...(A.vw.surf ? [h('span', { cls: 'chip', text: 'Cut' }), h('input', { type: 'range', min: -12, max: 12, step: 0.5, value: V.cut, title: 'Cut depth through the surface', 'aria-label': 'Surface cut depth', style: 'width:84px;accent-color:var(--accent)', on: { input: e => { V.cut = +e.target.value; V.dirty = true; } } })] : []), tb('Surface', () => { A.vw.surf = !A.vw.surf; refreshView(); }, A.vw.surf), ...(A.vw.surf ? [tb('Colour: ' + SURF_MODES.find(x => x[0] === A.vw.surfMode)[1], () => { const i = SURF_MODES.findIndex(x => x[0] === A.vw.surfMode); A.vw.surfMode = SURF_MODES[(i + 1) % 3][0]; refreshView(); }, false)] : []), tb('Selected only', () => { if (!effectiveKeys().eff.size) { toast('Highlight some residues first.'); return; } A.vw.only = !A.vw.only; refreshView(); }, A.vw.only), tb('Key', () => { A.vw.key = !A.vw.key; refreshView(); }, A.vw.key)] : []),
     tb('Save image', async () => { const u = V.snapshot(1600, snapH(1600)); saveFile(cpName('dock').toLowerCase().replace(/\W+/g, '-') + '.png', await dataUrlBlob(u)); }));
   if (A.step === 'model') {
     ['trace', 'pocket', 'box', 'pts', 'hb', 'hy', 'pp', 'hl', 'hires', 'hilbl', 'ref'].forEach(n => V.clearLayer(n)); const l = sel();

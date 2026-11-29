@@ -1,4 +1,4 @@
-/* CompChemX Shape page logic: embeds CompChemX Draw, runs shape.js, draws the Lewis structure, the 3D view and the VSEPR table. */
+/* CCX Shape page logic: embeds CCX Draw, runs shape.js, draws the Lewis structure, the 3D view and the VSEPR table. */
 (function () {
 'use strict';
 const $ = s => document.querySelector(s);
@@ -36,7 +36,7 @@ function syncTheme() { const w = blWin(); try { if (w && w.document) w.document.
 async function loadDraw() {
   BL.frame.addEventListener('load', () => { syncTheme(); prepareDraw(); fitDraw(); poll(); });
   try { const r = await fetch('../draw/index.html'); if (!r.ok) throw new Error('HTTP ' + r.status); BL.frame.srcdoc = await r.text(); }
-  catch (e) { $('#vmsg').textContent = 'The CompChemX Draw editor could not be loaded (' + e.message + ').'; }
+  catch (e) { $('#vmsg').textContent = 'The CCX Draw editor could not be loaded (' + e.message + ').'; }
 }
 function poll() { if (S.hold) return; const t = molfile(); if (t == null || t === S.last) return; S.last = t; update(); }
 setInterval(() => { poll(); fitDraw(); }, 600);
@@ -105,7 +105,7 @@ function drawTable() {
   const Lw = R.lewis, pol = R.polarity;
   $('#sum').innerHTML = `<span><b>${Shape.formula(R.G).replace(/\d+/g, d => sub(d))}</b></span><span>Valence electrons <span class="chip">${Lw.totalValence}</span> (${Lw.pairs} pairs)</span><span>Bonding <span class="chip">${Lw.bondingElectrons}</span> · lone pair <span class="chip">${Lw.lonePairElectrons}</span></span><span>Net charge <span class="chip">${Lw.netCharge > 0 ? '+' : Lw.netCharge < 0 ? '−' : ''}${Math.abs(Lw.netCharge)}</span></span><span>${pol.polar ? '<b>Polar</b>' : pol.hasPolarBonds ? '<b>Nonpolar</b> (polar bonds cancel)' : '<b>Nonpolar</b>'} <span style="color:var(--muted)">· bond-dipole sum ${pol.magnitude.toFixed(2)} (ΔEN units)</span></span>`;
   const notes = Lw.notes.concat(R.warnings || []).map(n => `<div class="note${/exceeds|incomplete|more/.test(n) ? ' w' : ''}">${esc(n)}</div>`);
-  notes.push(`<div class="note">3D model: ${esc(R.method)}. Angles come from a weighted electron-domain repulsion model, so lone pairs squeeze bond angles. VSEPR describes main-group molecules; it does not apply to transition-metal complexes.</div>`);
+  notes.push(`<div class="note">3D model: ${esc(R.method)}. Angles come from a weighted electron-domain repulsion model in which lone pairs squeeze bond angles. VSEPR applies to main-group molecules, not transition-metal complexes.</div>`);
   $('#notes').innerHTML = notes.join('');
 }
 function summarise(angs) { const b = {}; angs.forEach(g => { const k = Math.round(g.deg); b[k] = (b[k] || 0) + 1; }); return Object.keys(b).sort((x, y) => x - y).map(k => `${k}° ×${b[k]}`).join(', '); }

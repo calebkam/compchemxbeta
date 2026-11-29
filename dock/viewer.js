@@ -62,8 +62,25 @@ class Viewer {
     }
     this._put(name, g); return g;
   }
+  /* the receptor as a model the Protein tool's code understands (backbone atoms only), cached on the record */
+  recModel(rec) {
+    if (rec.__model) return rec.__model; const PD = root.PDB; if (!PD) return null; const chains = new Map(), seen = new Map();
+    for (let i = 0; i < rec.n; i++) { const m = rec.meta[i]; if (m.het) continue; const k = m.chain + '|' + m.resi; let r = seen.get(k);
+      if (!r) { r = { name: m.res, aa: PD.T2O[m.res] || 'A', num: m.resi, ic: '', chain: m.chain, atoms: [], at: {}, ss: 'C' }; seen.set(k, r); let c = chains.get(m.chain); if (!c) chains.set(m.chain, c = { id: m.chain, residues: [] }); c.residues.push(r); }
+      if (['N', 'CA', 'C', 'O'].includes(m.name) && !r.at[m.name]) { const a = { n: m.name, el: m.el, x: rec.X[3*i], y: rec.X[3*i+1], z: rec.X[3*i+2], b: 0, occ: 1 }; r.atoms.push(a); r.at[m.name] = a; } }
+    const model = { chains: [...chains.values()].map(c => (c.residues = c.residues.filter(r => r.at.CA), c)).filter(c => c.residues.length), hets: [] }; PD.dssp(model); return rec.__model = model;
+  }
   trace(name, rec) {
-    const T = this.T, g = new T.Group(), chains = new Map();
+    const T = this.T, g = new T.Group();
+    const model = root.Cartoon && root.PDB ? this.recModel(rec) : null;
+    if (model && model.chains.length) {
+      const SSC = this.dark ? { H: [0.86, 0.45, 0.4], E: [0.9, 0.72, 0.32], C: [0.62, 0.65, 0.72] } : { H: [0.82, 0.38, 0.33], E: [0.85, 0.64, 0.2], C: [0.55, 0.58, 0.66] };
+      const m = root.Cartoon.build(model, r => SSC[r.ss] || SSC.C), geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(m.pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(m.nor, 3)); geo.setAttribute('color', new T.BufferAttribute(m.col, 3)); geo.setIndex(new T.BufferAttribute(m.idx, 1));
+      g.add(new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: this.dark ? 0.8 : 0.88 })));
+      this._put(name, g); return;
+    }
+    const chains = new Map();
     for (let i = 0; i < rec.n; i++) { const m = rec.meta[i]; if (m.name !== 'CA' || m.het) continue; let c = chains.get(m.chain); if (!c) chains.set(m.chain, c = []); c.push(new T.Vector3(rec.X[3*i], rec.X[3*i+1], rec.X[3*i+2])); }
     let ci = 0;
     for (const pts of chains.values()) { const segs = [[]]; pts.forEach((p, k) => { if (k && p.distanceTo(pts[k-1]) > 4.8) segs.push([]); segs[segs.length - 1].push(p); });
@@ -127,6 +144,7 @@ class Viewer {
         else if (ins.length === 3) tri(edge(out[0], ins[0]), edge(out[0], ins[1]), edge(out[0], ins[2]));
         else if (ins.length === 2) { const q0 = edge(ins[0], out[0]), q1 = edge(ins[0], out[1]), q2 = edge(ins[1], out[1]), q3 = edge(ins[1], out[0]); tri(q0, q1, q2); tri(q0, q2, q3); } }
     }
+    if (o.recolor && P.length) { const cc = o.recolor(P); if (cc && cc.length === P.length) for (let q = 0; q < cc.length; q++) Cc[q] = cc[q]; } /* optional per-vertex colours (hydrophobicity, charge) */
     const g = new T.Group(); if (P.length) { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(Cc, 3));
       const m = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.FrontSide, clippingPlanes: [this.surfPlane] })); m.renderOrder = 1; g.add(m);
       /* where the cut opens the surface you see its inside; a flat colour there reads as a solid cross-section instead of a hollow shell */
