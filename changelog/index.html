@@ -89,7 +89,9 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
     ["0.6.3", "2026-11-30", ["Protein Builder is now called Protein (CCX Protein).",
-      "Protein: the PDB ID fetch and the RCSB template search are removed. A structure is loaded by pasting PDB text (same entry as Dock), opening a file, or dropping a file. The example is offered only while nothing is open; Paste PDB text in the toolbar reopens the entry box.",
+      "Protein: a structure is loaded by PDB ID (Fetch, from rcsb.org with PDBe as a fallback), by pasting PDB text (same entry as Dock), by opening a file, or by dropping a file. The RCSB template search is removed. The example is offered only while nothing is open; Paste PDB text in the toolbar reopens the entry box.",
+      "Protein: a homology model opens in its own colours (blue identical to the template, green conservative substitution, orange other substitution, magenta modelled loop) with a key in the viewer. Model confidence is still available in the Colour list.",
+      "Dock: Fetch by PDB ID added to the target step (only the ID is sent). The 3D camera now uses the same deep depth range as Protein, so the background is no longer cut off and the surface is not clipped in close-ups. The surface Cut slider now runs to a no-cut position at the right.",
       "Protein: fixed \"Could not read that file: ... is not iterable\", which stopped any structure containing a disulfide bond from loading.",
       "Dock: the 3D view now draws the protein as a cartoon (helices, strands, coil) and the surface can be coloured by element, hydrophobicity or charge, using the same code as Protein."]],
     ["0.6.2", "2026-11-29", ["New tool, CCX Protein Builder (Beta; renamed CCX Protein in 0.6.3), in Computational Chemistry; it replaces the Coming Soon placeholder card.",

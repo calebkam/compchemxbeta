@@ -19,12 +19,20 @@ function setStructure(key, model, name, extra) {
 }
 function show(key) {
   S.key = key; const s = cur(); S.chain = 0; $('#vmsg').hidden = true; $('#b-ex2').hidden = true; $('#seqbox').hidden = false;
-  const bf = s.isModel; const opt = $('#col').querySelector('option[value="bfac"]'); opt.value = bf ? 'conf' : 'bfac'; opt.textContent = bf ? 'Model confidence' : 'B-factor'; if ($('#col').value === 'bfac' || $('#col').value === 'conf') $('#col').value = opt.value; V.st.color = $('#col').value;
+  const bf = !!s.isModel, co = $('#col'); ['bfac', 'model', 'conf'].forEach(v => { const o = co.querySelector('option[value="' + v + '"]'); o.hidden = v === 'bfac' ? bf : !bf; });
+  if (bf && S.lastKey !== 'model') co.value = 'model'; else if (!bf && ['model', 'conf'].includes(co.value)) co.value = 'ss'; else if (bf && co.value === 'bfac') co.value = 'model';
+  S.lastKey = key; V.st.color = co.value; colKey();
   V.load(s.model, s.geom); V.st.surfOn = false; $('#s-on').checked = false; if (s.surf) { V.st.surf = s.surf; }
   fillChains(); renderSeq(); renderStructure(); fillTemplate(); $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>';
   if (S.tab === 'surf') surfLegend();
 }
 async function loadText(text, name) { try { const m = PDB.parse(text); m.title = m.title || name; setStructure('template', m, name); } catch (e) { toast('Could not read that file: ' + e.message); } }
+async function fetchId(id) {
+  id = String(id || '').trim(); if (!id) { toast('Type a 4-character PDB ID first, for example 1IEP.'); return; }
+  const btns = ['#b-fetch', '#e-fetch'].map($); btns.forEach(b => { b.disabled = true; b.dataset.t = b.textContent; b.textContent = 'Fetching...'; });
+  try { loadText(await CCXFetch.pdb(id), id.toUpperCase()); } catch (e) { toast(e.message, 7000); }
+  btns.forEach(b => { b.disabled = false; b.textContent = b.dataset.t; });
+}
 async function example() { try { const r = await fetch('../dock/data/1iep.pdb'); if (!r.ok) throw new Error('HTTP ' + r.status); loadText(await r.text(), '1IEP (Abl kinase)'); } catch (e) { toast('Could not load the example: ' + e.message); } }
 
 /* ---------- sequence strip ---------- */
@@ -129,14 +137,23 @@ function renderHom(r) {
     '<p class="note">' + esc(st.quality) + '.</p>' + r.notes.map(n => '<p class="note w">' + esc(n) + '</p>').join('') +
     '<div class="rowb"><button class="btn sm" id="h-dl">Download model (PDB)</button><button class="btn sm" id="h-tm">Show template</button><button class="btn sm" id="h-md">Show model</button></div>' +
     '<div class="aln">' + esc(txt.trimEnd()) + '</div>' +
-    '<p class="note">Colour by "Model confidence" to see the per-residue estimate (blue is higher). Confidence reflects identity to the template and distance from gaps; it is a heuristic, not a measured accuracy. The B-factor column of the downloaded file holds it. Run the model through a side-chain packer, energy minimisation and a quality check (for example MolProbity) before using it.</p>';
+    '<p class="note">The model is drawn in its own colours so it is not confused with the template: blue residues are identical to the template, green are conservative substitutions, orange are other substitutions and magenta are modelled loops (see the key in the viewer). Choose "Model confidence" in the Colour list for the per-residue estimate (blue is higher). Confidence reflects identity to the template and distance from gaps; it is a heuristic, not a measured accuracy. The B-factor column of the downloaded file holds it. Run the model through a side-chain packer, energy minimisation and a quality check (for example MolProbity) before using it.</p>';
   $('#h-dl').onclick = () => { const s = S.slots.model; const hdr = ['REMARK   Comparative model built with ' + (window.cpName ? cpName('protein') : 'CCX Protein'), 'REMARK   Template: ' + s.templateName, 'REMARK   Identity ' + pct(st.identity) + ', coverage ' + pct(st.coverage), 'REMARK   B-factor column holds the per-residue confidence (0-100)']; const blob = new Blob([PDB.write(s.model, { header: hdr })], { type: 'chemical/x-pdb' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'homology-model.pdb'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   $('#h-tm').onclick = () => { if (S.slots.template) show('template'); }; $('#h-md').onclick = () => { if (S.slots.model) show('model'); };
 }
 
 /* ---------- controls ---------- */
 $$('#rep button').forEach(b => b.onclick = () => { $$('#rep button').forEach(x => x.classList.toggle('on', x === b)); V.set('rep', b.dataset.v); });
-$('#col').onchange = e => V.set('color', e.target.value);
+function colKey() {
+  const v = $('#col').value, k = $('#vkey'), sw = (c, t) => '<div><i style="background:' + c + '"></i>' + t + '</div>';
+  const rgb = a => 'rgb(' + a.map(x => Math.round(x * 255)).join(',') + ')';
+  if (v === 'model') k.innerHTML = '<b>Homology model</b>' + [['same', 'Identical to template'], ['sim', 'Conservative substitution'], ['diff', 'Other substitution'], ['loop', 'Modelled loop (Cα only)']].map(([q, t]) => sw(rgb(V.modelCol(q)), t)).join('');
+  else if (v === 'conf') k.innerHTML = '<b>Model confidence</b>' + [[95, 'Above 90'], [80, '70 to 90'], [60, '50 to 70'], [30, 'Below 50']].map(([b, t]) => sw(rgb(V.confCol(b)), t)).join('');
+  else { k.hidden = true; return; } k.hidden = false;
+}
+$('#col').onchange = e => { V.set('color', e.target.value); colKey(); };
+$('#b-fetch').onclick = () => fetchId($('#f-id').value); $('#e-fetch').onclick = () => fetchId($('#e-id').value);
+$('#f-id').onkeydown = e => { if (e.key === 'Enter') fetchId(e.target.value); }; $('#e-id').onkeydown = e => { if (e.key === 'Enter') fetchId(e.target.value); };
 $('#lig').onchange = e => V.set('lig', e.target.checked);
 $('#b-spin').onclick = e => { V.st.spin = !V.st.spin; e.currentTarget.classList.toggle('on', V.st.spin); };
 $('#b-reset').onclick = () => V.fit();

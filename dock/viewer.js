@@ -12,7 +12,7 @@ class Viewer {
     this.host = host; this.layers = {}; this.dirty = true; this.dark = false; this.dist = 60; this.pointers = new Map();
     const T = root.THREE; if (!T) throw new Error('three.js did not load');
     this.T = T;
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.localClippingEnabled = true; this.cut = 0; this.surfPlane = new T.Plane(new T.Vector3(0, 0, -1), 0);
+    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.localClippingEnabled = true; this.cut = 0; /* slide right to 60 for no cut */ this.surfPlane = new T.Plane(new T.Vector3(0, 0, -1), 0);
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;cursor:grab';
     host.appendChild(r.domElement);
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(35, 1, 1, 3000); this.camera.position.set(0, 0, this.dist);
@@ -34,9 +34,9 @@ class Viewer {
     el.addEventListener('wheel', e => { e.preventDefault(); this.dist = Math.min(600, Math.max(4, this.dist * Math.exp(e.deltaY * 0.0015))); this._cam(); }, { passive: false });
     el.addEventListener('dblclick', () => this.resetRotation());
   }
-  _cam() { this.camera.position.z = this.dist; this.camera.near = Math.max(0.5, this.dist - (this.clipFront != null ? this.clipFront : (this.slab || 200))); this.camera.far = this.dist + (this.slab || 400); this.camera.updateProjectionMatrix(); this.dirty = true; }
+  _cam() { /* deep depth range like CCX Protein: nothing is clipped at the back, and close-ups are not cut off */ this.camera.position.z = this.dist; this.camera.near = Math.max(0.3, Math.min(this.dist * 0.08, 4)); this.camera.far = this.dist + 1500; this.camera.updateProjectionMatrix(); this.dirty = true; }
   resize() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true; }
-  _loop() { const f = () => { if (this.dirty) { this.dirty = false; this.surfPlane.constant = this.pivot.position.z + this.cut; this.renderer.render(this.scene, this.camera); } requestAnimationFrame(f); }; f(); }
+  _loop() { const f = () => { if (this.dirty) { this.dirty = false; this.surfPlane.constant = this.cut >= 60 ? 1e5 : this.pivot.position.z + this.cut; this.renderer.render(this.scene, this.camera); } requestAnimationFrame(f); }; f(); }
   resetRotation() { this.pivot.quaternion.identity(); this.pivot.position.set(0, 0, 0); this.dirty = true; }
   frame(c, radius) { this.slab = 0; this.clipFront = null; this.root.position.set(-c[0], -c[1], -c[2]); this.pivot.position.set(0, 0, 0); this.dist = Math.max(10, radius * 2.7); this._cam(); }
   clearLayer(n) { const o = this.layers[n]; if (!o) return; this.root.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => m.dispose()); }); delete this.layers[n]; this.dirty = true; }
@@ -152,7 +152,7 @@ class Viewer {
     this._put(name, g); return P.length / 9;
   }
   snapshot(w, h) {
-    const r = this.renderer, c = r.domElement, pr = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.surfPlane.constant = this.pivot.position.z + this.cut; r.render(this.scene, this.camera);
+    const r = this.renderer, c = r.domElement, pr = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.surfPlane.constant = this.cut >= 60 ? 1e5 : this.pivot.position.z + this.cut; r.render(this.scene, this.camera);
     const url = c.toDataURL('image/png'); r.setPixelRatio(pr); this.resize(); this.dirty = true; return url;
   }
 }

@@ -17,6 +17,8 @@ function create(host, THREE, PDB, Cartoon, Surface) {
   const need = () => { st.dirty = true; };
   /* ---------- colours ---------- */
   const confCol = b => b > 90 ? [0.05, 0.33, 0.8] : b > 70 ? [0.4, 0.75, 0.95] : b > 50 ? [0.98, 0.85, 0.22] : [0.98, 0.5, 0.2];
+  const MOD = { same: [0.3, 0.55, 0.95], sim: [0.3, 0.8, 0.5], diff: [0.98, 0.6, 0.18], loop: [0.9, 0.3, 0.75] };
+  const modelCol = q => MOD[q];
   function colorOf(r) {
     const m = st.model, c = m.chains.find(x => x.residues.includes(r)) || m.chains[0];
     switch (st.color) {
@@ -24,6 +26,7 @@ function create(host, THREE, PDB, Cartoon, Surface) {
       case 'rainbow': { const i = c.residues.indexOf(r), t = i / Math.max(1, c.residues.length - 1), col = new T.Color().setHSL(0.66 * (1 - t), 0.75, 0.55); return [col.r, col.g, col.b]; }
       case 'hydro': return Surface.ramp(Surface.HYDRO, Math.max(-1, Math.min(1, (PDB.KD[r.aa] || 0) / 4.5)));
       case 'charge': return 'KR'.includes(r.aa) ? [0.25, 0.4, 0.92] : 'DE'.includes(r.aa) ? [0.9, 0.25, 0.25] : r.aa === 'H' ? [0.6, 0.72, 0.95] : [0.72, 0.72, 0.72];
+      case 'model': return r.loop ? MOD.loop : r.same ? MOD.same : r.sim ? MOD.sim : r.same === undefined ? SSC[r.ss] || SSC.C : MOD.diff;
       case 'conf': return confCol(r.conf !== undefined ? r.conf : (r.at.CA.b || 0));
       case 'bfac': { const b = r.at.CA.b || 0, t = Math.max(0, Math.min(1, (b - 10) / 70)), col = new T.Color().setHSL(0.66 * (1 - t), 0.8, 0.5); return [col.r, col.g, col.b]; }
       default: return SSC[r.ss] || SSC.C;
@@ -113,6 +116,7 @@ function create(host, THREE, PDB, Cartoon, Surface) {
     set(k, v) { st[k] = v; if (k === 'surfOn' || k === 'surfMode' || k === 'opacity') { if (k === 'opacity' && surfObj) { surfObj.material.opacity = v; surfObj.material.transparent = v < 0.99; surfObj.material.needsUpdate = true; need(); } else applySurface(); } else rebuild(); },
     select(r) { st.sel = r; updateSel(); if (r) { const a = r.at.CA; /* centre on the residue */ const c = st.center, p = new T.Vector3(a.x - c[0], a.y - c[1], a.z - c[2]).applyQuaternion(grp.quaternion); st.pan = [p.x, p.y]; place(); } need(); },
     setSurface(s) { st.surf = s; applySurface(); }, spin(v) { st.spin = v; },
+    modelCol, confCol,
     png() { ren.render(scene, cam); return ren.domElement.toDataURL('image/png'); }, colorOf,
   };
 }
