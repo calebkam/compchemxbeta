@@ -70,6 +70,8 @@ const text = fs.readFileSync(path.join(__dirname, '../../dock/data/1iep.pdb'), '
   const exact = Cm.compare(PDB.parse(text), B); ok(exact.rmsdAll < 1e-6 && Math.abs(exact.tm - 1) < 1e-9 && exact.gdt > 99.99, 'rigid movement is removed by the superposition');
   for (const q of B.chains[0].residues) { k++; const sh = (k % 2 ? 1 : -1) * 1.5; q.at.CA.x += sh; }
   const noisy = Cm.compare(PDB.parse(text), B); ok(noisy.rmsdAll > 1.0 && noisy.rmsdAll < 1.6 && noisy.gdt < 100 && noisy.gdt > 60, 'known displacement is measured (RMSD ' + noisy.rmsdAll.toFixed(2) + ')');
+  ok(cmp.grade.overall === 'excellent' && exact.grade.overall === 'excellent' && noisy.grade.level > 0, 'match is ranked (' + cmp.grade.label + ' / noisy: ' + noisy.grade.label + ')');
+  ok(Cm.grade({ gdt: 95, tm: 0.95, rmsdAll: 1 }).overall === 'excellent' && Cm.grade({ gdt: 75, tm: 0.8, rmsdAll: 2 }).overall === 'good' && Cm.grade({ gdt: 55, tm: 0.6, rmsdAll: 4 }).overall === 'fair' && Cm.grade({ gdt: 30, tm: 0.3, rmsdAll: 9 }).label.startsWith('No match'), 'grade thresholds');
   let threw = false; try { Cm.compare(r0.model, { chains: [] }); } catch (e) { threw = true; } ok(threw, 'empty reference is rejected');
 }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

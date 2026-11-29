@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.3c" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.6.3d" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.3c"></script>
-<script src="../shared/brand.js?v=0.6.3c"></script>
-<script src="../shared/versions.js?v=0.6.3c"></script>
+<script src="../shared/theme.js?v=0.6.3d"></script>
+<script src="../shared/brand.js?v=0.6.3d"></script>
+<script src="../shared/versions.js?v=0.6.3d"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,6 +88,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
+    ["0.6.3d", "2026-11-30", ["Protein: chains can be shown or hidden with tick boxes in the toolbar, as in Dock. The cartoon, ligands, selection and the surface (hydrophobicity and charge) use only the ticked chains.",
+      "Protein: the check against a known structure now ranks the match with a colour-coded banner and coloured scores: green Excellent, yellow Good, orange Fair, red Poor (or No match when the fold differs). The ranking uses GDT_TS, TM-score and RMSD."]],
     ["0.6.3c", "2026-11-30", ["Protein and Dock: Fetch by PDB ID is now the first and most prominent way to load a structure, shown as a large highlighted box; pasting text and opening a file are the secondary options.",
       "Protein: Homology has a new step, Check against a known structure. Fetch an experimental structure by PDB ID (or open a file, or use the template), and the model is superposed on it and scored: Cα RMSD (all and within 4 Å), GDT_TS, TM-score, side-chain RMSD for identical residues and secondary structure agreement. Each residue can be coloured by its distance from the reference, with a per-residue plot and an optional reference trace in the viewer."]],
     ["0.6.3b", "2026-11-30", ["Script cache-busters refreshed so browsers load the updated Protein and Dock files, including the Fetch button.","The platform version is shown next to the dark/light mode button on every tool page and the changelog (the home page keeps its version chip by the logo)."]],

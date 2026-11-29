@@ -17,13 +17,26 @@ function setStructure(key, model, name, extra) {
   geom.ss = []; for (const x of all) if (x.name === 'CYS' && x.at.SG) for (const y of all) if (y !== x && y.name === 'CYS' && y.at.SG && all.indexOf(y) > all.indexOf(x) && PDB.dist(x.at.SG, y.at.SG) < 2.4) geom.ss.push([x, y]);
   S.slots[key] = Object.assign({ model, name, geom, surf: null }, extra || {}); show(key); return true;
 }
+/* chains shown in the viewer (and used for the surface), as in Dock */
+function view(s) { const all = s.model.chains; if (!s.vis) s.vis = new Set(all.map(c => c.id)); if (s.vis.size === all.length) return s.model; const m = Object.assign({}, s.model); m.chains = all.filter(c => s.vis.has(c.id)); m.hets = (s.model.hets || []).filter(h => !all.some(c => c.id === h.chain) || s.vis.has(h.chain)); return m; }
+const visSS = s => (s.geom.ss || []).filter(([a, b]) => s.vis.has(a.chain) && s.vis.has(b.chain));
+function fillVis() {
+  const s = cur(), all = s.model.chains, g = $('#chgrp'); g.hidden = all.length < 2; if (all.length < 2) return; view(s);
+  const CH = ['#D97757', '#5A9EE6', '#6BCC8A', '#EDC24D', '#B280DB', '#59C7CC', '#EB80A6', '#9E9E9E'];
+  $('#chboxes').innerHTML = all.map((c, i) => '<label title="Show chain ' + esc(c.id) + '"><input type="checkbox" data-c="' + esc(c.id) + '"' + (s.vis.has(c.id) ? ' checked' : '') + '><i style="background:' + CH[i % CH.length] + '"></i>' + esc(c.id) + '</label>').join('');
+  $('#chboxes').querySelectorAll('input').forEach(x => x.onchange = () => { if (x.checked) s.vis.add(x.dataset.c); else s.vis.delete(x.dataset.c); if (!s.vis.size) { s.vis.add(x.dataset.c); x.checked = true; toast('At least one chain stays shown.'); return; } applyVis(); });
+}
+function applyVis() {
+  const s = cur(); V.st.model = view(s); V.st.ss = visSS(s); V.st.sel = null; s.surf = null; V.setSurface(null); V.rebuild(); if ($('#s-on').checked) computeSurface(); else if (S.tab === 'surf') $('#s-stat').textContent = '';
+  const n = s.vis.size, t = s.model.chains.length; $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>' + (n < t ? ' · ' + n + ' of ' + t + ' chains shown' : '');
+}
 function show(key) {
   S.key = key; const s = cur(); S.chain = 0; $('#vmsg').hidden = true; $('#b-ex2').hidden = true; $('#seqbox').hidden = false;
   const bf = !!s.isModel, co = $('#col'); ['bfac', 'model', 'conf', 'dev'].forEach(v => { const o = co.querySelector('option[value="' + v + '"]'); o.hidden = v === 'bfac' ? bf : v === 'dev' ? !(bf && s.cmp) : !bf; });
   if (bf && S.lastKey !== 'model') co.value = 'model'; else if (!bf && ['model', 'conf', 'dev'].includes(co.value)) co.value = 'ss'; else if (co.value === 'dev' && !(bf && s.cmp)) co.value = 'model'; else if (bf && co.value === 'bfac') co.value = 'model';
   S.lastKey = key; V.st.color = co.value; colKey(); applyOverlay();
-  V.load(s.model, s.geom); V.st.surfOn = false; $('#s-on').checked = false; if (s.surf) { V.st.surf = s.surf; }
-  fillChains(); renderSeq(); renderStructure(); fillTemplate(); $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>';
+  V.st.chainIds = s.model.chains.map(c => c.id); V.load(view(s), s.geom); V.st.ss = visSS(s); if (s.vis.size !== s.model.chains.length) V.rebuild(); V.st.surfOn = false; $('#s-on').checked = false; if (s.surf) { V.st.surf = s.surf; }
+  fillChains(); fillVis(); renderSeq(); renderStructure(); fillTemplate(); $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>';
   if (S.tab === 'surf') surfLegend();
 }
 async function loadText(text, name) { try { const m = PDB.parse(text); m.title = m.title || name; setStructure('template', m, name); } catch (e) { toast('Could not read that file: ' + e.message); } }
@@ -98,8 +111,8 @@ function computeSurface() {
   const s = cur(); if (!s) { toast('Load a structure first.'); return; } $('#s-stat').innerHTML = '<span class="spin"></span> computing…';
   setTimeout(() => {
     try {
-      const t0 = performance.now(), at = Surface.atomsOf(s.model, { ligands: $('#s-lig').checked }), sf = Surface.build(at); if (!sf) throw new Error('no atoms');
-      sf.hydro = Surface.hydrophobicColors(sf, at).col; sf.elec = Surface.electrostaticColors(sf, Surface.chargeSites(s.model, +$('#s-ph').value)).col; sf.area = Surface.area(sf);
+      const t0 = performance.now(), vm = view(s), at = Surface.atomsOf(vm, { ligands: $('#s-lig').checked }), sf = Surface.build(at); if (!sf) throw new Error('no atoms');
+      sf.hydro = Surface.hydrophobicColors(sf, at).col; sf.elec = Surface.electrostaticColors(sf, Surface.chargeSites(vm, +$('#s-ph').value)).col; sf.area = Surface.area(sf);
       s.surf = sf; V.setSurface(sf); $('#s-stat').textContent = at.length + ' atoms · ' + (sf.area / 100).toFixed(0) + ' nm² · ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s';
     } catch (e) { $('#s-stat').textContent = ''; toast('Surface failed: ' + e.message); }
   }, 20);
@@ -145,9 +158,11 @@ function runCompare(ref, name) {
 }
 function renderCmp() {
   const s = S.slots.model, o = $('#c-out'); if (!s || !s.cmp) { o.innerHTML = ''; return; } const { c, name } = s.cmp, f1 = v => v.toFixed(1), pc = v => (100 * v).toFixed(0) + '%';
-  o.innerHTML = '<div class="rowb"><span class="pill">GDT_TS ' + f1(c.gdt) + '</span><span class="pill">TM-score ' + c.tm.toFixed(2) + '</span><span class="pill">core RMSD ' + c.rmsdCore.toFixed(2) + ' Å</span></div>' +
-    '<p class="note"><b>' + esc(c.verdict) + '</b></p>' +
-    '<div class="kv"><span>Reference</span><span>' + esc(name) + ', chain ' + esc(c.chain) + '</span><span>Residues compared</span><span>' + c.aligned + ' of ' + c.refResidues + ' (' + pc(c.coverage) + ')</span><span>Cα RMSD, all compared</span><span>' + c.rmsdAll.toFixed(2) + ' Å</span><span>Cα RMSD, within 4 Å (' + c.coreN + ' residues)</span><span>' + c.rmsdCore.toFixed(2) + ' Å</span>' +
+  const gr = c.grade;
+  o.innerHTML = '<div class="grade g-' + gr.overall + '"><b>' + esc(gr.label) + '</b><span>' + esc(c.verdict) + '</span></div>' +
+    '<div class="rowb"><span class="pill g g-' + gr.gdt + '" title="Share of residues within 1, 2, 4 and 8 Å of the reference, averaged">GDT_TS ' + f1(c.gdt) + '</span><span class="pill g g-' + gr.tm + '" title="Above 0.5 means the same fold">TM-score ' + c.tm.toFixed(2) + '</span><span class="pill g g-' + gr.rmsd + '" title="Cα RMSD over all compared residues">RMSD ' + c.rmsdAll.toFixed(2) + ' Å</span></div>' +
+    '<div class="gscale"><span><i style="background:var(--g-ex)"></i>Excellent: GDT 90+, TM 0.9+, RMSD up to 1.5 Å</span><span><i style="background:var(--g-good)"></i>Good: 70+, 0.7+, up to 3 Å</span><span><i style="background:var(--g-fair)"></i>Fair: 50+, 0.5+, up to 5 Å</span><span><i style="background:var(--g-poor)"></i>Poor: below</span></div>' +
+    '<div class="kv"><span>Reference</span><span>' + esc(name) + ', chain ' + esc(c.chain) + '</span><span>Residues compared</span><span>' + c.aligned + ' of ' + c.refResidues + ' (' + pc(c.coverage) + ')</span><span>Cα RMSD, within 4 Å (' + c.coreN + ' residues)</span><span>' + c.rmsdCore.toFixed(2) + ' Å</span>' +
     '<span>Cα within 1 / 2 / 4 / 8 Å</span><span>' + c.within.map(pc).join(' / ') + '</span><span>Mean Cα deviation</span><span>' + c.meanDev.toFixed(2) + ' Å</span>' + (c.loopDev !== null ? '<span>Modelled loops, mean</span><span>' + c.loopDev.toFixed(2) + ' Å</span>' : '') +
     (c.scRmsd !== null ? '<span>Side chains, identical residues</span><span>' + c.scRmsd.toFixed(2) + ' Å (' + c.scResidues + ' residues)</span>' : '') + (c.ssAgree !== null ? '<span>Secondary structure agreement</span><span>' + pc(c.ssAgree) + '</span>' : '') + '</div>' +
     '<canvas class="devplot" id="c-plot" aria-label="Deviation of each residue from the reference"></canvas><p class="note">Each bar is one model residue (N to C). Height is the Cα distance from the reference after superposition (capped at 10 Å); magenta bars are modelled loops.</p>' +

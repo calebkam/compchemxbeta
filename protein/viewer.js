@@ -23,7 +23,7 @@ function create(host, THREE, PDB, Cartoon, Surface) {
   function colorOf(r) {
     const m = st.model, c = m.chains.find(x => x.residues.includes(r)) || m.chains[0];
     switch (st.color) {
-      case 'chain': return CHAIN[Math.max(0, m.chains.indexOf(c)) % CHAIN.length];
+      case 'chain': return CHAIN[Math.max(0, st.chainIds ? st.chainIds.indexOf(c.id) : m.chains.indexOf(c)) % CHAIN.length];
       case 'rainbow': { const i = c.residues.indexOf(r), t = i / Math.max(1, c.residues.length - 1), col = new T.Color().setHSL(0.66 * (1 - t), 0.75, 0.55); return [col.r, col.g, col.b]; }
       case 'hydro': return Surface.ramp(Surface.HYDRO, Math.max(-1, Math.min(1, (PDB.KD[r.aa] || 0) / 4.5)));
       case 'charge': return 'KR'.includes(r.aa) ? [0.25, 0.4, 0.92] : 'DE'.includes(r.aa) ? [0.9, 0.25, 0.25] : r.aa === 'H' ? [0.6, 0.72, 0.95] : [0.72, 0.72, 0.72];

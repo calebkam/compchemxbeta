@@ -60,6 +60,13 @@ function verdict(s) {
   if (s.gdt >= 50) return 'Fair: the fold is right but parts of the backbone are displaced. Loops and termini are the usual cause.';
   return 'Poor: the fold is recognisable (TM-score above 0.5) but much of the backbone is displaced.';
 }
+/* rank a score: 0 excellent, 1 good, 2 fair, 3 poor */
+const RANK = ['excellent', 'good', 'fair', 'poor'], LABEL = ['Excellent match', 'Good match', 'Fair match', 'Poor match'];
+const rankHi = (v, a, b, c) => v >= a ? 0 : v >= b ? 1 : v >= c ? 2 : 3, rankLo = (v, a, b, c) => v <= a ? 0 : v <= b ? 1 : v <= c ? 2 : 3;
+function grade(s) {
+  const g = rankHi(s.gdt, 90, 70, 50), t = rankHi(s.tm, 0.9, 0.7, 0.5), r = rankLo(s.rmsdAll, 1.5, 3, 5), o = Math.max(g, t);
+  return { overall: RANK[o], label: s.tm < 0.5 ? 'No match: different fold' : LABEL[o], gdt: RANK[g], tm: RANK[t], rmsd: RANK[r], level: o };
+}
 /* model: a parsed structure (its first chain, or opt.modelChain index); ref: a parsed experimental structure. Sets r.dev on the model residues. */
 function compare(model, ref, opt) {
   opt = opt || {};
@@ -88,9 +95,9 @@ function compare(model, ref, opt) {
   const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
   const out = { chain: rch.id, refResidues: Lref, aligned: P.length, coverage: P.length / Lref, identity: al.identity, rmsdAll, rmsdCore, coreN: coreIdx.length, tm: tmS.val, gdt, within, scRmsd: scN ? Math.sqrt(sc2 / scN) : null, scResidues: scRes, ssAgree: ssN ? ssOk / ssN : null,
     meanDev: mean(d), loopDev: mean(loopDev), coreDev: mean(nonLoop), fit: f, pairs: mr.map((a, i) => ({ m: a, r: rr[i], d: d[i] })), refChain: rch };
-  out.verdict = verdict({ tm: out.tm, gdt, rmsdCore });
+  out.verdict = verdict({ tm: out.tm, gdt, rmsdCore }); out.grade = grade(out);
   out.refToModel = p => applyInv(f, p);
   return out;
 }
-return { compare, fit, apply, applyInv, search, verdict };
+return { compare, fit, apply, applyInv, search, verdict, grade };
 });
