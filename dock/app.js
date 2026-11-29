@@ -593,17 +593,20 @@ function panelRec() {
   if (A.busy && A.busy !== 'x') box.append(h('p', { cls: 'lead', text: A.busy + '…' }));
   const fi = h('input', { type: 'file', accept: '.pdb,.ent,.txt', 'aria-label': 'Choose a PDB file', on: { change: e => { const fl = e.target.files[0]; if (!fl) return; const rd = new FileReader(); rd.onload = () => { A.example = null; loadReceptorText(String(rd.result), fl.name); }; rd.readAsText(fl); } } });
   const ta = h('textarea', { cls: 'paste big', placeholder: 'Paste the PDB text here (lines starting with ATOM and HETATM)', spellcheck: 'false', 'aria-label': 'PDB text' });
-  const idIn = h('input', { type: 'text', maxlength: '4', placeholder: 'PDB ID, e.g. 1IEP', 'aria-label': 'PDB ID', spellcheck: 'false', autocomplete: 'off', style: 'width:130px;text-transform:uppercase', value: A.lastId || '', on: { keydown: e => { if (e.key === 'Enter') goFetch(); } } });
+  const idIn = h('input', { type: 'text', maxlength: '4', placeholder: 'PDB ID, e.g. 1IEP', 'aria-label': 'PDB ID', spellcheck: 'false', autocomplete: 'off', style: 'width:150px;font-size:20px;padding:9px 12px;text-align:center;letter-spacing:.08em;text-transform:uppercase', value: A.lastId || '', on: { keydown: e => { if (e.key === 'Enter') goFetch(); } } });
   const goFetch = async () => { const id = idIn.value.trim(); A.lastId = id; if (!id) { toast('Type a 4-character PDB ID first, for example 1IEP.'); return; }
     A.fetchingPdb = true; renderPanel(); try { const t = await CCXFetch.pdb(id); A.fetchingPdb = false; A.example = null; loadReceptorText(t, id.toUpperCase()); } catch (e) { A.fetchingPdb = false; toast(e.message, 8000); renderPanel(); } };
   const go1 = () => { if (ta.value.trim()) { A.example = null; loadReceptorText(ta.value, 'pasted structure'); } else toast('Paste the PDB text into the box first.'); };
-  box.append(h('div', { cls: 'sec loadbox' }, h('h3', { text: A.rec ? 'Load a different protein' : 'Step 1. Paste your protein (PDB text)' }),
+  box.append(h('div', { cls: 'sec loadbox' }, h('h3', { text: A.rec ? 'Load a different protein' : 'Step 1. Load your protein' }),
+    h('div', { style: 'border:1px solid var(--accent);border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--accent) 9%,transparent)' },
+      h('div', { style: 'font-weight:600;font-size:16px;margin-bottom:2px', text: 'Fetch by PDB ID (recommended)' }),
+      h('p', { cls: 'note', style: 'margin:0 0 8px', text: 'The quickest way. Type the 4-character ID of any entry in the Protein Data Bank. Only the ID is sent, to rcsb.org (or PDBe if that fails).' }),
+      h('div', { cls: 'row', style: 'gap:8px;flex-wrap:wrap' }, idIn, h('button', { cls: 'btn pri', type: 'button', style: 'font-size:15px;padding:10px 18px', text: A.fetchingPdb ? 'Fetching ...' : 'Fetch from the PDB', disabled: !!A.busy || !!A.fetchingPdb, on: { click: goFetch } }))),
+    h('p', { cls: 'note', style: 'text-align:center;margin:10px 0 4px', text: 'or paste the PDB text, or load a saved file' }),
     h('ol', { cls: 'how' }, h('li', { text: 'On rcsb.org open your structure, then choose Display Files > Legacy PDB.' }), h('li', { text: 'Copy the entire page of text, then paste it below and press Load.' })),
     h('p', { cls: 'note', text: 'Waters are removed automatically. A bound ligand in the file can be used to centre the pocket.' }),
-    ta, h('button', { cls: 'btn pri wide', text: 'Load pasted PDB text', disabled: !!A.busy, on: { click: go1 } }),
-    h('div', { cls: 'row', style: 'margin-top:2px' }, h('span', { cls: 'note', text: 'Or load a saved file:' }), fi),
-    h('div', { cls: 'row', style: 'margin-top:6px;gap:6px' }, idIn, h('button', { cls: 'btn', type: 'button', text: A.fetchingPdb ? 'Fetching ...' : 'Fetch from the PDB', disabled: !!A.busy || !!A.fetchingPdb, on: { click: goFetch } })),
-    h('p', { cls: 'note', text: 'Fetch sends only the 4-character PDB ID to rcsb.org (or PDBe if that fails).' })));
+    ta, h('button', { cls: 'btn wide', text: 'Load pasted PDB text', disabled: !!A.busy, on: { click: go1 } }),
+    h('div', { cls: 'row', style: 'margin-top:2px' }, h('span', { cls: 'note', text: 'Or load a saved file:' }), fi)));
   box.append(ligandsOnTarget());
   if (!A.rec) return box;
   const rec = A.rec;

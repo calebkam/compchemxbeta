@@ -19,9 +19,9 @@ function setStructure(key, model, name, extra) {
 }
 function show(key) {
   S.key = key; const s = cur(); S.chain = 0; $('#vmsg').hidden = true; $('#b-ex2').hidden = true; $('#seqbox').hidden = false;
-  const bf = !!s.isModel, co = $('#col'); ['bfac', 'model', 'conf'].forEach(v => { const o = co.querySelector('option[value="' + v + '"]'); o.hidden = v === 'bfac' ? bf : !bf; });
-  if (bf && S.lastKey !== 'model') co.value = 'model'; else if (!bf && ['model', 'conf'].includes(co.value)) co.value = 'ss'; else if (bf && co.value === 'bfac') co.value = 'model';
-  S.lastKey = key; V.st.color = co.value; colKey();
+  const bf = !!s.isModel, co = $('#col'); ['bfac', 'model', 'conf', 'dev'].forEach(v => { const o = co.querySelector('option[value="' + v + '"]'); o.hidden = v === 'bfac' ? bf : v === 'dev' ? !(bf && s.cmp) : !bf; });
+  if (bf && S.lastKey !== 'model') co.value = 'model'; else if (!bf && ['model', 'conf', 'dev'].includes(co.value)) co.value = 'ss'; else if (co.value === 'dev' && !(bf && s.cmp)) co.value = 'model'; else if (bf && co.value === 'bfac') co.value = 'model';
+  S.lastKey = key; V.st.color = co.value; colKey(); applyOverlay();
   V.load(s.model, s.geom); V.st.surfOn = false; $('#s-on').checked = false; if (s.surf) { V.st.surf = s.surf; }
   fillChains(); renderSeq(); renderStructure(); fillTemplate(); $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>';
   if (S.tab === 'surf') surfLegend();
@@ -128,6 +128,39 @@ $('#h-build').onclick = () => {
     setStructure('model', r.model, 'Homology model', { isModel: true, result: r, templateName: t.name }); S.tab = 'hom'; renderHom(r);
   } catch (e) { toast(e.message); }
 };
+/* ---------- check against a known structure ---------- */
+function applyOverlay() { const s = cur(); if (!s || !s.cmp || S.key !== 'model' || !S.showRef) { V.setOverlay(null); return; } const c = s.cmp.c, runs = []; let run = [], prev = null;
+  for (const r of c.refChain.residues) { const p = [r.at.CA.x, r.at.CA.y, r.at.CA.z]; if (prev && Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]) > 4.6) { if (run.length > 1) runs.push(run); run = []; } run.push(c.refToModel(p)); prev = p; } if (run.length > 1) runs.push(run); V.setOverlay(runs); }
+async function compareFetch() {
+  const id = $('#c-id').value.trim(); if (!id) { toast('Type the PDB ID of the known structure first, for example 1IEP.'); return; }
+  const b = $('#c-fetch'); b.disabled = true; const t0 = b.textContent; b.textContent = 'Fetching...';
+  try { const m = PDB.parse(await CCXFetch.pdb(id)); PDB.dssp(m); runCompare(m, id.toUpperCase()); } catch (e) { toast(e.message, 8000); }
+  b.disabled = false; b.textContent = t0;
+}
+function runCompare(ref, name) {
+  const s = S.slots.model; if (!s) { toast('Build a model first.'); return; }
+  if (!ref.chains.length) { toast('No protein chains found in that reference.'); return; }
+  try { const c = Compare.compare(s.model, ref); s.cmp = { c, name }; S.showRef = true; const co = $('#col'); co.querySelector('option[value="dev"]').hidden = false; co.value = 'dev'; V.set('color', 'dev'); colKey(); renderCmp(); applyOverlay(); }
+  catch (e) { toast(e.message, 9000); }
+}
+function renderCmp() {
+  const s = S.slots.model, o = $('#c-out'); if (!s || !s.cmp) { o.innerHTML = ''; return; } const { c, name } = s.cmp, f1 = v => v.toFixed(1), pc = v => (100 * v).toFixed(0) + '%';
+  o.innerHTML = '<div class="rowb"><span class="pill">GDT_TS ' + f1(c.gdt) + '</span><span class="pill">TM-score ' + c.tm.toFixed(2) + '</span><span class="pill">core RMSD ' + c.rmsdCore.toFixed(2) + ' Å</span></div>' +
+    '<p class="note"><b>' + esc(c.verdict) + '</b></p>' +
+    '<div class="kv"><span>Reference</span><span>' + esc(name) + ', chain ' + esc(c.chain) + '</span><span>Residues compared</span><span>' + c.aligned + ' of ' + c.refResidues + ' (' + pc(c.coverage) + ')</span><span>Cα RMSD, all compared</span><span>' + c.rmsdAll.toFixed(2) + ' Å</span><span>Cα RMSD, within 4 Å (' + c.coreN + ' residues)</span><span>' + c.rmsdCore.toFixed(2) + ' Å</span>' +
+    '<span>Cα within 1 / 2 / 4 / 8 Å</span><span>' + c.within.map(pc).join(' / ') + '</span><span>Mean Cα deviation</span><span>' + c.meanDev.toFixed(2) + ' Å</span>' + (c.loopDev !== null ? '<span>Modelled loops, mean</span><span>' + c.loopDev.toFixed(2) + ' Å</span>' : '') +
+    (c.scRmsd !== null ? '<span>Side chains, identical residues</span><span>' + c.scRmsd.toFixed(2) + ' Å (' + c.scResidues + ' residues)</span>' : '') + (c.ssAgree !== null ? '<span>Secondary structure agreement</span><span>' + pc(c.ssAgree) + '</span>' : '') + '</div>' +
+    '<canvas class="devplot" id="c-plot" aria-label="Deviation of each residue from the reference"></canvas><p class="note">Each bar is one model residue (N to C). Height is the Cα distance from the reference after superposition (capped at 10 Å); magenta bars are modelled loops.</p>' +
+    '<div class="rowb"><label class="chk"><input type="checkbox" id="c-ov" ' + (S.showRef ? 'checked' : '') + '> Show reference trace in the viewer</label></div>';
+  $('#c-ov').onchange = e => { S.showRef = e.target.checked; applyOverlay(); };
+  const cv = $('#c-plot'), w = cv.clientWidth || 320, h = 64, dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const res = s.model.chains[0].residues, n = res.length, bw = w / n, rgb = a => 'rgb(' + a.map(x => Math.round(x * 255)).join(',') + ')';
+  res.forEach((r, i) => { if (r.dev === undefined) return; const hh = Math.min(10, r.dev) / 10 * (h - 4); g.fillStyle = r.loop ? 'rgb(230,77,191)' : rgb(V.devCol(r.dev)); g.fillRect(i * bw, h - 2 - hh, Math.max(1, bw - 0.3), Math.max(1, hh)); });
+}
+$('#c-fetch').onclick = compareFetch; $('#c-id').onkeydown = e => { if (e.key === 'Enter') compareFetch(); };
+$('#c-open').onclick = () => $('#c-file').click();
+$('#c-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const m = PDB.parse(String(rd.result)); PDB.dssp(m); runCompare(m, f.name); } catch (err) { toast('Could not read that file: ' + err.message); } }; rd.readAsText(f); };
+$('#c-tmpl').onclick = () => { const t = S.slots.template; if (!t) { toast('No template is loaded.'); return; } runCompare(t.model, t.name); };
 function renderHom(r) {
   const st = r.stats, al = r.alignment; let mid = ''; for (let i = 0; i < al.a.length; i++) { const a = al.a[i], b = al.b[i]; mid += a === '-' || b === '-' ? ' ' : a === b ? '|' : Align.score(a, b) > 0 ? ':' : '.'; }
   let txt = ''; for (let i = 0; i < al.a.length; i += 60) txt += 'target   ' + al.a.slice(i, i + 60) + '\n         ' + mid.slice(i, i + 60) + '\ntemplate ' + al.b.slice(i, i + 60) + '\n\n';
@@ -138,6 +171,7 @@ function renderHom(r) {
     '<div class="rowb"><button class="btn sm" id="h-dl">Download model (PDB)</button><button class="btn sm" id="h-tm">Show template</button><button class="btn sm" id="h-md">Show model</button></div>' +
     '<div class="aln">' + esc(txt.trimEnd()) + '</div>' +
     '<p class="note">The model is drawn in its own colours so it is not confused with the template: blue residues are identical to the template, green are conservative substitutions, orange are other substitutions and magenta are modelled loops (see the key in the viewer). Choose "Model confidence" in the Colour list for the per-residue estimate (blue is higher). Confidence reflects identity to the template and distance from gaps; it is a heuristic, not a measured accuracy. The B-factor column of the downloaded file holds it. Run the model through a side-chain packer, energy minimisation and a quality check (for example MolProbity) before using it.</p>';
+  $('#h-cmp').hidden = false; renderCmp(); if (!$('#c-id').value && S.slots.template && /^[0-9][A-Za-z0-9]{3}$/.test(S.slots.template.name)) $('#c-id').value = S.slots.template.name.toUpperCase();
   $('#h-dl').onclick = () => { const s = S.slots.model; const hdr = ['REMARK   Comparative model built with ' + (window.cpName ? cpName('protein') : 'CCX Protein'), 'REMARK   Template: ' + s.templateName, 'REMARK   Identity ' + pct(st.identity) + ', coverage ' + pct(st.coverage), 'REMARK   B-factor column holds the per-residue confidence (0-100)']; const blob = new Blob([PDB.write(s.model, { header: hdr })], { type: 'chemical/x-pdb' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'homology-model.pdb'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   $('#h-tm').onclick = () => { if (S.slots.template) show('template'); }; $('#h-md').onclick = () => { if (S.slots.model) show('model'); };
 }
@@ -149,6 +183,7 @@ function colKey() {
   const rgb = a => 'rgb(' + a.map(x => Math.round(x * 255)).join(',') + ')';
   if (v === 'model') k.innerHTML = '<b>Homology model</b>' + [['same', 'Identical to template'], ['sim', 'Conservative substitution'], ['diff', 'Other substitution'], ['loop', 'Modelled loop (Cα only)']].map(([q, t]) => sw(rgb(V.modelCol(q)), t)).join('');
   else if (v === 'conf') k.innerHTML = '<b>Model confidence</b>' + [[95, 'Above 90'], [80, '70 to 90'], [60, '50 to 70'], [30, 'Below 50']].map(([b, t]) => sw(rgb(V.confCol(b)), t)).join('');
+  else if (v === 'dev') k.innerHTML = '<b>Distance from reference (Å)</b>' + [[0.5, 'Under 1'], [1.5, '1 to 2'], [3, '2 to 4'], [6, '4 to 8'], [12, 'Over 8']].map(([d, t]) => sw(rgb(V.devCol(d)), t)).join('') + '<div style="margin-top:2px"><span style="display:inline-block;width:11px;height:3px;background:#e8e8e8;margin-right:6px;vertical-align:2px"></span>Reference trace</div>';
   else { k.hidden = true; return; } k.hidden = false;
 }
 $('#col').onchange = e => { V.set('color', e.target.value); colKey(); };

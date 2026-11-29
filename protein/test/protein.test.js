@@ -59,4 +59,17 @@ const text = fs.readFileSync(path.join(__dirname, '../../dock/data/1iep.pdb'), '
   const M = PDB.parse(L.join('\n')), g = PDB.geometry(M);
   ok(g.disulfides.length >= 1 && typeof g.disulfides[0].a === 'string' && typeof g.disulfides[0].b === 'string', 'disulfide bond detected (' + g.disulfides.length + ')');
 }
+{ /* compare a model with a known structure */
+  const Cm = require('../compare.js'), H = require('../homology.js'), tmpl = PDB.parse(text); PDB.dssp(tmpl); const ch = tmpl.chains[0], r0 = H.build(H.testTarget(PDB.seq(ch)), ch, {});
+  const cmp = Cm.compare(r0.model, PDB.parse(text));
+  ok(cmp.aligned > 240 && cmp.rmsdCore < 0.5 && cmp.gdt > 95 && cmp.tm > 0.9, 'model vs its own template: backbone agrees (core RMSD ' + cmp.rmsdCore.toFixed(2) + ', GDT ' + cmp.gdt.toFixed(1) + ', TM ' + cmp.tm.toFixed(2) + ')');
+  ok(cmp.ssAgree > 0.95 && cmp.scRmsd !== null, 'secondary structure and side chains compared');
+  /* a rigidly moved, noisy copy: superposition removes the movement, RMSD reflects the noise */
+  const B = PDB.parse(text), a = 1.1, c = Math.cos(a), sn = Math.sin(a); let k = 0;
+  for (const q of B.chains[0].residues) for (const at of q.atoms) { const x = at.x, y = at.y; at.x = c * x - sn * y + 20; at.y = sn * x + c * y - 8; at.z += 5; }
+  const exact = Cm.compare(PDB.parse(text), B); ok(exact.rmsdAll < 1e-6 && Math.abs(exact.tm - 1) < 1e-9 && exact.gdt > 99.99, 'rigid movement is removed by the superposition');
+  for (const q of B.chains[0].residues) { k++; const sh = (k % 2 ? 1 : -1) * 1.5; q.at.CA.x += sh; }
+  const noisy = Cm.compare(PDB.parse(text), B); ok(noisy.rmsdAll > 1.0 && noisy.rmsdAll < 1.6 && noisy.gdt < 100 && noisy.gdt > 60, 'known displacement is measured (RMSD ' + noisy.rmsdAll.toFixed(2) + ')');
+  let threw = false; try { Cm.compare(r0.model, { chains: [] }); } catch (e) { threw = true; } ok(threw, 'empty reference is rejected');
+}
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
