@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.3" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.6.3b" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.3"></script>
-<script src="../shared/brand.js?v=0.6.3"></script>
-<script src="../shared/versions.js?v=0.6.3"></script>
+<script src="../shared/theme.js?v=0.6.3b"></script>
+<script src="../shared/brand.js?v=0.6.3b"></script>
+<script src="../shared/versions.js?v=0.6.3b"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -59,7 +59,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
   <header>
     <a class="btn" href="../" id="home">&larr; Home</a>
     <span class="sp"></span>
-    <button class="btn" id="theme" type="button">Light mode</button>
+    <span id="cp-ver" style="margin-right:8px;font:500 12px/1 ui-monospace,monospace;color:var(--muted,#888);white-space:nowrap"></span><button class="btn" id="theme" type="button">Light mode</button>
   </header>
   <h1>Changelog and References</h1>
   <p class="lead">How to cite our work, the changelog of CompChemX, and the references.</p>
@@ -88,6 +88,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
+    ["0.6.3b", "2026-11-30", ["Script cache-busters refreshed so browsers load the updated Protein and Dock files, including the Fetch button.","The platform version is shown next to the dark/light mode button on every tool page and the changelog (the home page keeps its version chip by the logo)."]],
     ["0.6.3", "2026-11-30", ["Protein Builder is now called Protein (CCX Protein).",
       "Protein: a structure is loaded by PDB ID (Fetch, from rcsb.org with PDBe as a fallback), by pasting PDB text (same entry as Dock), by opening a file, or by dropping a file. The RCSB template search is removed. The example is offered only while nothing is open; Paste PDB text in the toolbar reopens the entry box.",
       "Protein: a homology model opens in its own colours (blue identical to the template, green conservative substitution, orange other substitution, magenta modelled loop) with a key in the viewer. Model confidence is still available in the Colour list.",
@@ -141,5 +142,6 @@ if (!window.CPTheme) { const R = document.documentElement; R.dataset.theme = 'da
 const tb = $('#theme'), sync = () => { const d = window.CPTheme.get() === 'dark'; tb.textContent = d ? 'Light mode' : 'Dark mode'; };
 tb.addEventListener('click', () => window.CPTheme.toggle()); window.addEventListener('cp-theme', sync); sync();
 </script>
+<script>(function(){var e=document.getElementById("cp-ver"),v=(window.CP_VERSIONS||{}).site;if(e)e.textContent=v?window.cpVer(v):"";})();</script>
 </body>
 </html>
