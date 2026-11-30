@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.3d" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.6.3b" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.3d"></script>
-<script src="../shared/brand.js?v=0.6.3d"></script>
-<script src="../shared/versions.js?v=0.6.3d"></script>
+<script src="../shared/theme.js?v=0.6.3b"></script>
+<script src="../shared/brand.js?v=0.6.3b"></script>
+<script src="../shared/versions.js?v=0.6.3b"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,17 +88,24 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
-    ["0.6.3d", "2026-11-30", ["Protein: chains can be shown or hidden with tick boxes in the toolbar, as in Dock. The cartoon, ligands, selection and the surface (hydrophobicity and charge) use only the ticked chains.",
-      "Protein: the check against a known structure now ranks the match with a colour-coded banner and coloured scores: green Excellent, yellow Good, orange Fair, red Poor (or No match when the fold differs). The ranking uses GDT_TS, TM-score and RMSD."]],
-    ["0.6.3c", "2026-11-30", ["Protein and Dock: Fetch by PDB ID is now the first and most prominent way to load a structure, shown as a large highlighted box; pasting text and opening a file are the secondary options.",
-      "Protein: Homology has a new step, Check against a known structure. Fetch an experimental structure by PDB ID (or open a file, or use the template), and the model is superposed on it and scored: Cα RMSD (all and within 4 Å), GDT_TS, TM-score, side-chain RMSD for identical residues and secondary structure agreement. Each residue can be coloured by its distance from the reference, with a per-residue plot and an optional reference trace in the viewer."]],
-    ["0.6.3b", "2026-11-30", ["Script cache-busters refreshed so browsers load the updated Protein and Dock files, including the Fetch button.","The platform version is shown next to the dark/light mode button on every tool page and the changelog (the home page keeps its version chip by the logo)."]],
+    ["0.6.3b", "2026-12-01", ["New tool, CCX Print (Beta), in Computational Chemistry: makes a 3D-printable ball-and-stick model of a bound ligand.",
+      "Print: open a PDB by ID or file (or an SDF, MOL2, XYZ, or a docked pose sent from Dock) and the ligand is lifted out with its coordinates untouched. Bonds come from CONECT records, or from distances when there are none. Additives such as sulfate and glycerol are listed last.",
+      "Print: the bound pose is shown in angstroms with the cartoon and the pocket residues within a chosen distance. The model keeps that pose: only a uniform scale, a shift and (if you ask for it) a rigid rotation are applied. The 4x4 pose matrix can be exported.",
+      "Print: scale is set in mm per angstrom (presets, a fit-to-size box, and the range that works for the chosen printer). Ball size is a share of the van der Waals radius; stick width is automatic or set in mm.",
+      "Print: printability checks for stick and ball size, build volume, separate pieces (bridged with a stick), overhangs, stability on the bed and supports. Printer profiles for FDM 0.4 and 0.6 mm, resin and SLS. Options: best orientation for printing, flat bottom, base plate and break-away support pillars.",
+      "Print: builds one watertight mesh (checked for open and non-manifold edges and loose bodies) and exports STL in millimetres, colour PLY, the ligand as PDB or SDF in its original pose, the pose transform as JSON, and a text report.",
+      "Dock: the results Export row has a Send to Print button that opens the docked complex in Print."]],
+    ["0.6.3a", "2026-11-30", ["CCX Draw (all tools): Clear all no longer opens a dialog. The first click changes the button to Confirm?, and a second click erases the page (Undo brings it back). The button resets after a few seconds if you do not click again."]],
     ["0.6.3", "2026-11-30", ["Protein Builder is now called Protein (CCX Protein).",
-      "Protein: a structure is loaded by PDB ID (Fetch, from rcsb.org with PDBe as a fallback), by pasting PDB text (same entry as Dock), by opening a file, or by dropping a file. The RCSB template search is removed. The example is offered only while nothing is open; Paste PDB text in the toolbar reopens the entry box.",
+      "Protein: Fetch by PDB ID (from rcsb.org, with PDBe as a fallback; only the ID is sent) is the first and most prominent way to load a structure, shown as a large highlighted box. Pasting PDB text (the same entry as Dock), opening a file and dropping a file are the secondary options. The RCSB template search is removed. The example is offered only while nothing is open, and Paste PDB text in the toolbar reopens the entry box.",
+      "Protein: chains can be shown or hidden with tick boxes in the toolbar, as in Dock. The cartoon, ligands, selection and the surface (hydrophobicity and charge) use only the ticked chains.",
       "Protein: a homology model opens in its own colours (blue identical to the template, green conservative substitution, orange other substitution, magenta modelled loop) with a key in the viewer. Model confidence is still available in the Colour list.",
-      "Dock: Fetch by PDB ID added to the target step (only the ID is sent). The 3D camera now uses the same deep depth range as Protein, so the background is no longer cut off and the surface is not clipped in close-ups. The surface Cut slider now runs to a no-cut position at the right.",
+      "Protein: Homology has a new step, Check against a known structure. Fetch an experimental structure by PDB ID (or open a file, or use the template), and the model is superposed on it and scored: Cα RMSD (all and within 4 Å), GDT_TS, TM-score, side-chain RMSD for identical residues and secondary structure agreement. The match is ranked with a colour-coded banner and coloured scores (green Excellent, yellow Good, orange Fair, red Poor, or No match when the fold differs). Each residue can be coloured by its distance from the reference, with a per-residue plot and an optional reference trace in the viewer.",
       "Protein: fixed \"Could not read that file: ... is not iterable\", which stopped any structure containing a disulfide bond from loading.",
-      "Dock: the 3D view now draws the protein as a cartoon (helices, strands, coil) and the surface can be coloured by element, hydrophobicity or charge, using the same code as Protein."]],
+      "Dock: Fetch by PDB ID is added to the target step, as the first and most prominent way to load a protein.",
+      "Dock: the 3D view now draws the protein as a cartoon (helices, strands, coil), and the surface can be coloured by element, hydrophobicity or charge, using the same code as Protein.",
+      "Dock: the 3D camera now uses the same deep depth range as Protein, so the background is no longer cut off and the surface is not clipped in close-ups. The surface Cut slider now runs to a no-cut position at the right.",
+      "All tool pages and the changelog show the platform version next to the dark/light mode button (the home page keeps its version chip by the logo)."]],
     ["0.6.2", "2026-11-29", ["New tool, CCX Protein Builder (Beta; renamed CCX Protein in 0.6.3), in Computational Chemistry; it replaces the Coming Soon placeholder card.",
       "Protein: opens a PDB file, drag and drop, or an RCSB entry by ID. Shows primary structure (sequence strip, MW, pI, GRAVY, composition), secondary structure (DSSP-style assignment from the coordinates, segment list) and tertiary structure (cartoon, backbone and line views, radius of gyration, disulfides, ligands). Colour by secondary structure, chain, rainbow, hydrophobicity, residue charge or B-factor. Click a residue or sequence letter to select it.",
       "Protein: molecular surface (Gaussian approximation) coloured by hydrophobicity (Kyte-Doolittle) or by a screened-Coulomb electrostatic map with an adjustable pH. Opacity control.",

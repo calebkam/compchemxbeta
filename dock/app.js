@@ -896,11 +896,13 @@ function panelRes() {
   const nm = ligLabel(l).replace(/\W+/g, '_');
   box.append(h('div', { cls: 'sec' }, h('h3', { text: 'Export' }), h('div', { cls: 'row' },
     h('button', { cls: 'btn sm', text: 'Table (CSV)', on: { click: exportCSV } }), h('button', { cls: 'btn sm', text: 'Pose (SDF)', on: { click: () => saveFile(nm + '_pose' + m.rank + '.sdf', Chem.toSDF(poseMol(l, m), l.name + ' pose ' + m.rank)) } }),
+    h('button', { cls: 'btn sm', text: 'Send to Print', on: { click: () => sendPrint(complexPDB(l, m), nm + ' pose ' + m.rank) } }),
     h('button', { cls: 'btn sm', text: 'Complex (PDB)', on: { click: () => saveFile(nm + '_complex' + m.rank + '.pdb', complexPDB(l, m)) } }),
     h('button', { cls: 'btn sm', text: 'Pose image', on: { click: async () => { showPose(l, m); saveFile(nm + '_pose' + m.rank + '.png', await dataUrlBlob(A.viewer.snapshot(1600, snapH(1600)))); } } })),
     h('p', { cls: 'note', text: 'Affinity is the Vina-style score of the pose, scaled for rotatable bonds, shown in kcal/mol by default (switch to kJ/mol above; (1 kcal = 4.184 kJ). It ranks poses well and compounds only roughly. Treat it as an estimate.' })));
   return box;
 }
+function sendPrint(text, name) { try { localStorage.setItem('ccx.print.payload', JSON.stringify({ text, name, t: Date.now() })); } catch (e) { toast('Could not hand off (browser storage is blocked). Save the Complex PDB and open it in Print.'); return; } window.open('../print/', '_blank'); }
 const poseMol = (l, m) => ({ atoms: l.dock.mol.atoms.map((a, i) => ({ ...a, x: m.pos[3*i], y: m.pos[3*i+1], z: m.pos[3*i+2] })), bonds: l.dock.mol.bonds });
 function complexPDB(l, m) {
   let s = '', k = 1; const rec = A.rec;
