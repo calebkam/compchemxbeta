@@ -18,17 +18,18 @@ function create(host, THREE, Ligand, PDB, Cartoon) {
   const col = c => new T.Color(c[0] / 255, c[1] / 255, c[2] / 255);
   function cyl(g, a, b, r, color, geo) { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), m = new T.Mesh(geo, new T.MeshPhongMaterial({ color })); m.position.copy(A.clone().add(B).multiplyScalar(0.5)); m.scale.set(r, d.length(), r); m.quaternion.setFromUnitVectors(up, d.normalize()); g.add(m); }
   /* ---------- pose view, Angstrom ---------- */
-  function ballStick(g, atoms, bonds, rScale, stickR, alpha) {
+  function ballStick(g, atoms, bonds, rScale, stickR, colorOf) {
+    const cf = el => new T.Color(colorOf ? colorOf(el) : Ligand.info(el)[3]);
     const sph = new T.SphereGeometry(1, 20, 14), cg = new T.CylinderGeometry(1, 1, 1, 12, 1, true);
-    for (const [i, j] of bonds) { const a = atoms[i], b = atoms[j], mid = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]; cyl(g, [a.x, a.y, a.z], mid, stickR, new T.Color(Ligand.info(a.el)[3]), cg); cyl(g, mid, [b.x, b.y, b.z], stickR, new T.Color(Ligand.info(b.el)[3]), cg); }
-    for (const a of atoms) { const m = new T.Mesh(sph, new T.MeshPhongMaterial({ color: new T.Color(Ligand.info(a.el)[3]), shininess: 60 })); m.position.set(a.x, a.y, a.z); m.scale.setScalar(Ligand.info(a.el)[2] * rScale); g.add(m); }
+    for (const [i, j] of bonds) { const a = atoms[i], b = atoms[j], mid = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]; cyl(g, [a.x, a.y, a.z], mid, stickR, cf(a.el), cg); cyl(g, mid, [b.x, b.y, b.z], stickR, cf(b.el), cg); }
+    for (const a of atoms) { const m = new T.Mesh(sph, new T.MeshPhongMaterial({ color: cf(a.el), shininess: 60 })); m.position.set(a.x, a.y, a.z); m.scale.setScalar(Ligand.info(a.el)[2] * rScale); g.add(m); }
   }
   function showPose(lig, ctx, opt) {
     clear(); st.mode = 'pose'; opt = opt || {}; inner.rotation.set(0, 0, 0);
     const c = lig.centre; inner.position.set(-c[0], -c[1], -c[2]);
     const atoms = opt.hydrogens ? lig.atoms : lig.atoms.filter(a => a.el !== 'H'), idx = new Map(); lig.atoms.forEach((a, i) => { if (opt.hydrogens || a.el !== 'H') idx.set(i, atoms.indexOf(a)); });
     const bonds = lig.bonds.filter(([i, j]) => idx.has(i) && idx.has(j)).map(([i, j]) => [idx.get(i), idx.get(j)]);
-    const g = new T.Group(); ballStick(g, atoms, bonds, opt.ballFrac || 0.3, 0.14); add(g);
+    const g = new T.Group(); ballStick(g, atoms, bonds, opt.ballFrac || 0.3, 0.14, opt.colorOf); add(g);
     if (ctx && ctx.model && opt.protein !== false) {
       const near = [], r2 = (opt.pocket || 5) ** 2;
       for (const ch of ctx.model.chains) for (const r of ch.residues) { let hit = false; for (const a of r.atoms) { for (const l of lig.atoms) { const dx = a.x - l.x, dy = a.y - l.y, dz = a.z - l.z; if (dx * dx + dy * dy + dz * dz < r2) { hit = true; break; } } if (hit) break; } if (hit) near.push(r); }

@@ -10,7 +10,7 @@ function primitives(L) {
   const floor = L.bedZ || 0;
   for (const p of L.supportsPlan || []) { const top = p.top, bot = Math.max(floor - 0.5, p.bottom - (p.onSolid ? 0.3 : 0.6)), tipL = Math.min(2.2, (top - bot) * 0.6); cone.push({ a: [p.x, p.y, bot], b: [p.x, p.y, top - tipL], r: p.rp, tipA: [p.x, p.y, top - tipL], tipB: [p.x, p.y, top], r1: p.rp, r2: p.tip }); }
   if (L.plateBox) box.push(L.plateBox);
-  return { sph, cap, cone, box };
+  return { sph, cap, cone, box, holes: L.holes || [] };
 }
 const sminK = (a, b, k) => { if (k <= 0) return a < b ? a : b; const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 function chooseCell(L, quality, stickD) {
@@ -21,7 +21,7 @@ function chooseCell(L, quality, stickD) {
 function sdf(L, h, fillet) {
   const P = primitives(L), b = L.bbox, pad = Math.max(2 * h, 1), lo = [b.lo[0] - pad, b.lo[1] - pad, Math.min(0, b.lo[2]) - pad];
   const nx = Math.ceil((b.x + 2 * pad) / h) + 1, ny = Math.ceil((b.y + 2 * pad) / h) + 1, nz = Math.ceil((Math.max(b.hi[2], 0) - lo[2] + pad) / h) + 1, N = nx * ny * nz;
-  const g = new Float32Array(N).fill(1e6), own = new Uint16Array(N).fill(65535), k = fillet || 0;
+  const stk = L.o && L.o.stickCol !== null && L.o.stickCol !== undefined, g = new Float32Array(N).fill(1e6), own = new Uint16Array(N).fill(65535), k = fillet || 0;
   const at = (i, j, kk) => (kk * ny + j) * nx + i;
   function span(minp, maxp, m) { return [Math.max(0, Math.floor((minp[0] - m - lo[0]) / h)), Math.min(nx - 1, Math.ceil((maxp[0] + m - lo[0]) / h)), Math.max(0, Math.floor((minp[1] - m - lo[1]) / h)), Math.min(ny - 1, Math.ceil((maxp[1] + m - lo[1]) / h)), Math.max(0, Math.floor((minp[2] - m - lo[2]) / h)), Math.min(nz - 1, Math.ceil((maxp[2] + m - lo[2]) / h))]; }
   function run(minp, maxp, m, f, id, kk, idf) {
@@ -32,13 +32,17 @@ function sdf(L, h, fillet) {
   for (const c of P.cap) { const ab = [c.b[0] - c.a[0], c.b[1] - c.a[1], c.b[2] - c.a[2]], l2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || 1;
     run([Math.min(c.a[0], c.b[0]) - c.r, Math.min(c.a[1], c.b[1]) - c.r, Math.min(c.a[2], c.b[2]) - c.r], [Math.max(c.a[0], c.b[0]) + c.r, Math.max(c.a[1], c.b[1]) + c.r, Math.max(c.a[2], c.b[2]) + c.r], h * 2 + k,
       (x, y, z) => { const px = x - c.a[0], py = y - c.a[1], pz = z - c.a[2]; let t = (px * ab[0] + py * ab[1] + pz * ab[2]) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(px - ab[0] * t, py - ab[1] * t, pz - ab[2] * t) - c.r; }, -1, k,
-      (x, y, z) => { if (c.bridge) return 65535; const px = x - c.a[0], py = y - c.a[1], pz = z - c.a[2]; return (px * ab[0] + py * ab[1] + pz * ab[2]) / l2 < 0.5 ? c.ia : c.ib; }); }
+      (x, y, z) => { if (c.bridge) return 65535; if (stk) return 65534; const px = x - c.a[0], py = y - c.a[1], pz = z - c.a[2]; return (px * ab[0] + py * ab[1] + pz * ab[2]) / l2 < 0.5 ? c.ia : c.ib; }); }
   for (const c of P.cone) { /* straight pillar then a tapering tip; hard union (no fillet) so the tip stays a clean break-away point */
     run([c.a[0] - c.r, c.a[1] - c.r, c.a[2] - c.r], [c.b[0] + c.r, c.b[1] + c.r, c.b[2] + c.r], h * 2, (x, y, z) => { const t = Math.max(0, Math.min(1, (z - c.a[2]) / ((c.b[2] - c.a[2]) || 1))); return Math.hypot(x - c.a[0], y - c.a[1]) - c.r + 0 * t; }, 65535, 0);
     const ta = c.tipA, tb = c.tipB, hh = tb[2] - ta[2] || 1;
     run([ta[0] - c.r1, ta[1] - c.r1, ta[2]], [tb[0] + c.r1, tb[1] + c.r1, tb[2]], h * 2, (x, y, z) => { const t = Math.max(0, Math.min(1, (z - ta[2]) / hh)), r = c.r1 + (c.r2 - c.r1) * t, dz = z < ta[2] ? ta[2] - z : z > tb[2] ? z - tb[2] : 0; return Math.max(Math.hypot(x - ta[0], y - ta[1]) - r, dz); }, 65535, 0); }
   for (const bx of P.box) { const r = bx.r || 0, c = [(bx.lo[0] + bx.hi[0]) / 2, (bx.lo[1] + bx.hi[1]) / 2, (bx.lo[2] + bx.hi[2]) / 2], e = [(bx.hi[0] - bx.lo[0]) / 2 - r, (bx.hi[1] - bx.lo[1]) / 2 - r, (bx.hi[2] - bx.lo[2]) / 2];
     run(bx.lo, bx.hi, h * 2, (x, y, z) => { const qx = Math.abs(x - c[0]) - e[0], qy = Math.abs(y - c[1]) - e[1], qz = Math.abs(z - c[2]) - e[2], dxy = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; return Math.max(dxy, qz); }, 65535, 0); }
+  /* sockets: cylindrical holes with a flat bottom, cut out of the union */
+  for (const hl of P.holes) { const ab = [hl.b[0] - hl.a[0], hl.b[1] - hl.a[1], hl.b[2] - hl.a[2]], ln = Math.hypot(ab[0], ab[1], ab[2]) || 1, u = [ab[0] / ln, ab[1] / ln, ab[2] / ln], m = hl.r + h;
+    const [i0, i1, j0, j1, k0, k1] = span([Math.min(hl.a[0], hl.b[0]), Math.min(hl.a[1], hl.b[1]), Math.min(hl.a[2], hl.b[2])], [Math.max(hl.a[0], hl.b[0]), Math.max(hl.a[1], hl.b[1]), Math.max(hl.a[2], hl.b[2])], m);
+    for (let z = k0; z <= k1; z++) { const pz = lo[2] + z * h; for (let y = j0; y <= j1; y++) { const py = lo[1] + y * h; let o = at(i0, y, z); for (let x = i0; x <= i1; x++, o++) { const px = lo[0] + x * h, rx = px - hl.a[0], ry = py - hl.a[1], rz = pz - hl.a[2], t = rx * u[0] + ry * u[1] + rz * u[2], rad = Math.hypot(rx - u[0] * t, ry - u[1] * t, rz - u[2] * t), d = Math.max(rad - hl.r, -t, t - ln); if (-d > g[o]) g[o] = -d; } } } }
   /* flat bottom: everything below the bed is cut away */
   for (let z = 0; z < nz; z++) { const pz = lo[2] + z * h; if (pz >= 0) break; const o0 = z * nx * ny; for (let o = o0; o < o0 + nx * ny; o++) g[o] = Math.max(g[o], -pz); }
   /* sample at pz slightly above: make the plane exactly z = 0 */
@@ -124,11 +128,58 @@ function keepLargest(m) {
 function build(L, opt) {
   opt = opt || {}; const q = opt.quality || 'standard', c = chooseCell(L, q, L.stickD), h = opt.cell || c.h, t0 = Date.now();
   const F = sdf(L, h, opt.fillet !== undefined ? opt.fillet : L.o.fillet);
-  const colorOf = id => { if (id === 65535) return [170, 170, 175]; const a = L.atoms[id]; if (!a) return [170, 170, 175]; return [(a.col >> 16) & 255, (a.col >> 8) & 255, a.col & 255]; };
+  const sc = L.o && L.o.stickCol !== null && L.o.stickCol !== undefined ? L.o.stickCol : null, colorOf = id => { if (id === 65535) return [170, 170, 175]; if (id === 65534) return [(sc >> 16) & 255, (sc >> 8) & 255, sc & 255]; const a = L.atoms[id]; if (!a) return [170, 170, 175]; return [(a.col >> 16) & 255, (a.col >> 8) & 255, a.col & 255]; };
   const fixed = disambiguate(F), m = surfaceNets(F, colorOf), dropped = keepLargest(m), st = analyse(m); st.ambiguous = fixed; st.dropped = dropped;
   if (st.volume < 0) { for (let i = 0; i < m.idx.length; i += 3) { const t = m.idx[i + 1]; m.idx[i + 1] = m.idx[i + 2]; m.idx[i + 2] = t; } st.volume = -st.volume; }
   st.cell = h; st.coarse = h > (L.stickD || 2) / 3; st.stickCells = (L.stickD || 2) / h; st.ms = Date.now() - t0; st.grid = [F.nx, F.ny, F.nz];
   m.stats = st; return m;
+}
+
+/* ---------- kit of parts: one small mesh per part, laid out on the bed ---------- */
+function buildKit(K, opt) {
+  opt = opt || {}; const q = opt.quality || 'standard', div = { draft: 4, standard: 6, fine: 9 }[q] || 6, t0 = Date.now(), cache = new Map(), pos = [], col = [], idx = [], parts = [];
+  const minD = Math.min(...K.parts.map(p => p.kind === 'stick' ? 2 * p.rad : p.L.stickD || 2)), h = Math.max(0.08, minD / div);
+  let vol = 0, area = 0, open = 0, nonman = 0, bodies = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], ambiguous = 0;
+  for (const p of K.parts) {
+    let m = p.kind === 'stick' ? cache.get(p.key) : null; if (!m) { m = build(p.L, { quality: q, cell: h, fillet: 0 }); if (p.kind === 'stick') cache.set(p.key, m); }
+    const b = p.L.bbox, ox = p.at[0] - b.lo[0], oy = p.at[1] - b.lo[1], v0 = pos.length / 3, t0i = idx.length / 3;
+    for (let i = 0; i < m.pos.length; i += 3) { pos.push(m.pos[i] + ox, m.pos[i + 1] + oy, m.pos[i + 2]); col.push(m.col[i], m.col[i + 1], m.col[i + 2]); }
+    for (let i = 0; i < m.idx.length; i++) idx.push(m.idx[i] + v0);
+    parts.push({ name: p.name, v0, v1: pos.length / 3, t0: t0i, t1: idx.length / 3 });
+    const s = m.stats; vol += s.volume; area += s.area; open += s.openEdges; nonman += s.nonManifoldEdges; bodies += s.bodies; ambiguous += s.ambiguous || 0;
+    for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], s.lo[k] + (k === 0 ? ox : k === 1 ? oy : 0)); hi[k] = Math.max(hi[k], s.hi[k] + (k === 0 ? ox : k === 1 ? oy : 0)); }
+  }
+  const out = { pos: new Float32Array(pos), col: new Uint8Array(col), idx: new Uint32Array(idx), parts };
+  out.stats = { vertices: pos.length / 3, triangles: idx.length / 3, volume: vol, area, bodies, openEdges: open, nonManifoldEdges: nonman, watertight: open === 0 && nonman === 0, lo, hi, size: hi.map((v, i) => v - lo[i]), cell: h, coarse: false, stickCells: minD / h, ms: Date.now() - t0, parts: parts.length, ambiguous, kit: true, expectedBodies: K.parts.length };
+  return out;
+}
+/* ---------- 3MF (a zip of XML), one colour per triangle through a base-materials table, one object per part for kits ---------- */
+let CRC = null;
+function crc32(u8) { if (!CRC) { CRC = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } } let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), chunks = [], central = []; let off = 0; const dosD = ((2026 - 1980) << 9) | (12 << 5) | 1;
+  const u16 = (a, v) => a.push(v & 255, (v >> 8) & 255), u32 = (a, v) => a.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255);
+  for (const f of files) { const nm = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data), h = [];
+    u32(h, 0x04034b50); u16(h, 20); u16(h, 0x0800); u16(h, 0); u16(h, 0); u16(h, dosD); u32(h, crc); u32(h, data.length); u32(h, data.length); u16(h, nm.length); u16(h, 0);
+    chunks.push(new Uint8Array(h), nm, data);
+    const c = []; u32(c, 0x02014b50); u16(c, 20); u16(c, 20); u16(c, 0x0800); u16(c, 0); u16(c, 0); u16(c, dosD); u32(c, crc); u32(c, data.length); u32(c, data.length); u16(c, nm.length); u16(c, 0); u16(c, 0); u16(c, 0); u16(c, 0); u32(c, 0); u32(c, off);
+    central.push(new Uint8Array(c), nm); off += h.length + nm.length + data.length; }
+  let csz = 0; for (const c of central) csz += c.length; const e = []; u32(e, 0x06054b50); u16(e, 0); u16(e, 0); u16(e, files.length); u16(e, files.length); u32(e, csz); u32(e, off); u16(e, 0);
+  const all = chunks.concat(central, [new Uint8Array(e)]); let n = 0; for (const c of all) n += c.length; const out = new Uint8Array(n); let p = 0; for (const c of all) { out.set(c, p); p += c.length; } return out;
+}
+const hex2 = v => (v < 16 ? '0' : '') + v.toString(16).toUpperCase();
+function toThreeMF(m, name) {
+  const pal = new Map(), P = m.pos, I = m.idx, C = m.col, nT = I.length / 3, tc = new Int32Array(nT);
+  for (let t = 0; t < nT; t++) { const a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2], same = (x, y) => C[x * 3] === C[y * 3] && C[x * 3 + 1] === C[y * 3 + 1] && C[x * 3 + 2] === C[y * 3 + 2], v = same(b, c) ? b : a, k = hex2(C[v * 3]) + hex2(C[v * 3 + 1]) + hex2(C[v * 3 + 2]); if (!pal.has(k)) pal.set(k, pal.size); tc[t] = pal.get(k); }
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), parts = m.parts && m.parts.length ? m.parts : [{ name: name || 'CCX Print model', v0: 0, v1: P.length / 3, t0: 0, t1: nT }];
+  const x = []; x.push('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Title">' + esc(name || 'CCX Print model') + '</metadata>\n<metadata name="Application">CompChemX CCX Print</metadata>\n<resources>\n<basematerials id="1">');
+  for (const k of pal.keys()) x.push('<base name="#' + k + '" displaycolor="#' + k + 'FF"/>'); x.push('</basematerials>');
+  parts.forEach((p, i) => { x.push('<object id="' + (i + 2) + '" name="' + esc(p.name) + '" type="model"><mesh><vertices>'); for (let v = p.v0; v < p.v1; v++) x.push('<vertex x="' + P[v * 3].toFixed(4) + '" y="' + P[v * 3 + 1].toFixed(4) + '" z="' + P[v * 3 + 2].toFixed(4) + '"/>'); x.push('</vertices><triangles>');
+    for (let t = p.t0; t < p.t1; t++) x.push('<triangle v1="' + (I[t * 3] - p.v0) + '" v2="' + (I[t * 3 + 1] - p.v0) + '" v3="' + (I[t * 3 + 2] - p.v0) + '" pid="1" p1="' + tc[t] + '"/>'); x.push('</triangles></mesh></object>'); });
+  x.push('</resources>\n<build>'); parts.forEach((p, i) => x.push('<item objectid="' + (i + 2) + '"/>')); x.push('</build>\n</model>');
+  return zipStore([{ name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>' },
+    { name: '3D/3dmodel.model', data: x.join('\n') }]);
 }
 function normals(m) { const P = m.pos, I = m.idx, N = new Float32Array(P.length); for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const o of [a, b, c]) { N[o] += nx; N[o + 1] += ny; N[o + 2] += nz; } } for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; } return N; }
 /* ---------- files ---------- */
@@ -146,5 +197,5 @@ function toPLY(m) {
   for (let t = 0; t < nT; t++) { u8[o] = 3; dv.setInt32(o + 1, m.idx[t * 3], true); dv.setInt32(o + 5, m.idx[t * 3 + 1], true); dv.setInt32(o + 9, m.idx[t * 3 + 2], true); o += 13; }
   return buf;
 }
-return { QUALITY, keepLargest, build, sdf, surfaceNets, analyse, normals, toSTL, toPLY, chooseCell, primitives };
+return { QUALITY, keepLargest, buildKit, toThreeMF, zipStore, crc32, build, sdf, surfaceNets, analyse, normals, toSTL, toPLY, chooseCell, primitives };
 });

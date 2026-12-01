@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title data-brand="print">CCX Print</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.3b" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.7.0" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.3b"></script>
-<script src="../shared/brand.js?v=0.6.3b"></script>
-<script src="../shared/versions.js?v=0.6.3b"></script>
+<script src="../shared/theme.js?v=0.7.0"></script>
+<script src="../shared/brand.js?v=0.7.0"></script>
+<script src="../shared/versions.js?v=0.7.0"></script>
 <script src="../shared/vendor/three.min.js"></script>
 <style>
 :root{
@@ -151,6 +151,9 @@ textarea.paste{min-height:84px;width:100%;border:1px solid var(--line);backgroun
         <div class="card" id="liginfo"></div>
       </div>
       <div class="pane" id="p-mod" hidden>
+        <h4>Build style</h4>
+        <div class="f"><label>Model</label><div class="v"><div class="seg" id="o-style"><button data-st="single" class="on">Single piece</button><button data-st="kit">Kit of parts</button></div></div></div>
+        <p class="note" id="stylenote">One solid model of the ligand, ready to print as it is.</p>
         <h4>Scale</h4>
         <div class="f"><label>mm per Å</label><div class="v"><input type="range" id="o-scale" min="1" max="30" step="0.1" value="10"><input type="number" id="o-scale-n" min="0.5" max="60" step="0.1" value="10"></div></div>
         <div class="f"><label>Presets</label><div class="v"><div class="seg" id="presets"><button data-s="5">Small 5</button><button data-s="8">8</button><button data-s="10">Desk 10</button><button data-s="15">Large 15</button></div></div></div>
@@ -160,14 +163,22 @@ textarea.paste{min-height:84px;width:100%;border:1px solid var(--line);backgroun
         <div class="f"><label>Ball size</label><div class="v"><input type="range" id="o-ball" min="15" max="50" step="1" value="30"><span id="o-ball-v">30%</span></div></div>
         <p class="note">Share of each atom's van der Waals radius. Larger balls are stronger but hide the sticks.</p>
         <div class="f"><label>Stick width</label><div class="v"><label class="chk"><input type="checkbox" id="o-sauto" checked> auto</label><input type="number" id="o-stick" min="0.5" max="10" step="0.1" value="2" disabled><span>mm</span></div></div>
+        <h4>Colours</h4>
+        <div class="f"><label>Scheme</label><div class="v"><select id="o-scheme" style="width:100%"></select><input type="color" id="o-single" value="#9a9a9a" hidden title="Colour for everything"></div></div>
+        <div class="f"><label>Sticks</label><div class="v"><select id="o-stickcol" style="width:100%"><option value="atoms">Match the two atoms</option><option value="d8d8d8">Light grey</option><option value="f4f4f4">White</option><option value="2a2a2a">Black</option><option value="custom">One colour...</option></select><input type="color" id="o-stickpick" value="#d8d8d8" hidden></div></div>
+        <div class="f"><label>Per element</label><div class="v" id="elcols" style="flex-wrap:wrap"></div></div>
+        <p class="note">Pick any element's colour to override the scheme. Colours go into the PLY and 3MF files so a multi-colour printer can use them. A single-colour printer ignores them.</p>
         <div class="card" id="modinfo"></div>
       </div>
       <div class="pane" id="p-chk" hidden>
         <div class="f"><label>Printer</label><div class="v"><select id="o-prof" style="width:100%"></select></div></div>
+        <div id="g-single">
         <div class="f"><label>Orientation</label><div class="v"><div class="seg" id="o-orient"><button data-o="pose" class="on">As posed</button><button data-o="auto">Best for printing</button></div></div></div>
         <div class="f"><label>Supports</label><div class="v"><label class="chk"><input type="checkbox" id="o-sup" checked> break-away pillars</label></div></div>
         <div class="f"><label>Base</label><div class="v"><label class="chk"><input type="checkbox" id="o-flat" checked> flat bottom</label><label class="chk"><input type="checkbox" id="o-plate"> base plate</label></div></div>
         <div class="f"><label>Fragments</label><div class="v"><label class="chk"><input type="checkbox" id="o-bridge" checked> bridge separate pieces</label></div></div>
+        </div>
+        <div id="g-kit" hidden><div class="f"><label>Fit gap</label><div class="v"><input type="number" id="o-clr" min="0" max="1" step="0.05" placeholder="auto"><span>mm each side</span></div></div><p class="note">Space between each peg and its socket. Use more if pegs are tight after printing, less if they fall out.</p></div>
         <div class="f"><label>Mesh quality</label><div class="v"><select id="o-q"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="fine">Fine (slow)</option></select></div></div>
         <h4>Result</h4>
         <div id="grade"></div><div id="checks"></div>
@@ -178,6 +189,7 @@ textarea.paste{min-height:84px;width:100%;border:1px solid var(--line);backgroun
         <h4>Print files</h4>
         <div class="xrow">
           <button class="btn pri" id="x-stl">Download STL <small>millimetres</small></button>
+          <button class="btn" id="x-3mf">Download 3MF <small>millimetres, with colours</small></button>
           <button class="btn" id="x-ply">Download colour PLY <small>colours by element</small></button>
         </div>
         <h4>Pose and report</h4>
@@ -187,20 +199,20 @@ textarea.paste{min-height:84px;width:100%;border:1px solid var(--line);backgroun
           <button class="btn" id="x-json">Pose transform (JSON) <small>4×4 matrix</small></button>
           <button class="btn" id="x-txt">Print report (text)</button>
         </div>
-        <p class="note">The STL is in millimetres and stands on the bed (z = 0). The pose matrix maps the original angstrom coordinates onto the printed model, so the print can be lined up with the protein later.</p>
+        <p class="note">The STL and 3MF are in millimetres and stand on the bed (z = 0). In kit mode the file holds every part laid out on one plate, and the 3MF keeps each part as its own object. 3MF carries the colours. The pose matrix maps the original angstrom coordinates onto the printed model, so the print can be lined up with the protein later.</p>
       </div>
     </aside>
   </div>
 </div>
 <div id="toast" hidden></div>
-<script src="../shared/fetchpdb.js?v=0.6.3b"></script>
-<script src="../protein/pdb.js?v=0.6.3b"></script>
-<script src="../protein/cartoon.js?v=0.6.3b"></script>
-<script src="ligand.js?v=0.6.3b"></script>
-<script src="model.js?v=0.6.3b"></script>
-<script src="mesh.js?v=0.6.3b"></script>
-<script src="viewer.js?v=0.6.3b"></script>
-<script src="app.js?v=0.6.3b"></script>
-<script src="../shared/nav.js?v=0.6.3b"></script>
+<script src="../shared/fetchpdb.js?v=0.7.0"></script>
+<script src="../protein/pdb.js?v=0.7.0"></script>
+<script src="../protein/cartoon.js?v=0.7.0"></script>
+<script src="ligand.js?v=0.7.0"></script>
+<script src="model.js?v=0.7.0"></script>
+<script src="mesh.js?v=0.7.0"></script>
+<script src="viewer.js?v=0.7.0"></script>
+<script src="app.js?v=0.7.0"></script>
+<script src="../shared/nav.js?v=0.7.0"></script>
 </body>
 </html>

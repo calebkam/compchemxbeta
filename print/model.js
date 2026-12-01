@@ -11,18 +11,22 @@ const I3 = () => [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 const mm3 = (A, B) => A.map((r, i) => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
 /* printer profiles (millimetres) */
 const PROFILES = {
-  fdm04: { name: 'FDM printer, 0.4 mm nozzle', minStick: 2.0, minBall: 1.5, overhang: 45, bed: [220, 220, 250], supportD: 2.0, plate: 1.2, flat: 0.8 },
-  fdm06: { name: 'FDM printer, 0.6 mm nozzle', minStick: 3.0, minBall: 2.0, overhang: 45, bed: [250, 250, 300], supportD: 2.4, plate: 1.8, flat: 1.0 },
-  resin: { name: 'Resin printer (SLA, MSLA)', minStick: 1.0, minBall: 0.8, overhang: 30, bed: [120, 68, 150], supportD: 0.8, plate: 1.0, flat: 0.5 },
-  sls: { name: 'Powder printer (SLS, MJF)', minStick: 1.5, minBall: 1.0, overhang: 90, bed: [200, 200, 250], supportD: 1.0, plate: 1.0, flat: 0.0 }
+  fdm04: { name: 'FDM printer, 0.4 mm nozzle', minStick: 2.0, minBall: 1.5, overhang: 45, bed: [220, 220, 250], supportD: 2.0, plate: 1.2, flat: 0.8, clear: 0.2 },
+  fdm06: { name: 'FDM printer, 0.6 mm nozzle', minStick: 3.0, minBall: 2.0, overhang: 45, bed: [250, 250, 300], supportD: 2.4, plate: 1.8, flat: 1.0, clear: 0.25 },
+  resin: { name: 'Resin printer (SLA, MSLA)', minStick: 1.0, minBall: 0.8, overhang: 30, bed: [120, 68, 150], supportD: 0.8, plate: 1.0, flat: 0.5, clear: 0.1 },
+  sls: { name: 'Powder printer (SLS, MJF)', minStick: 1.5, minBall: 1.0, overhang: 90, bed: [200, 200, 250], supportD: 1.0, plate: 1.0, flat: 0.0, clear: 0.25 }
 };
-const DEFAULTS = { scale: 10, ballFrac: 0.3, stickD: null, hydrogens: false, bridge: true, orient: 'pose', up: null, plate: false, supports: true, flat: true, fillet: 0.4, profile: 'fdm04' };
+const DEFAULTS = { scale: 10, ballFrac: 0.3, stickD: null, hydrogens: false, bridge: true, orient: 'pose', up: null, plate: false, supports: true, flat: true, fillet: 0.4, profile: 'fdm04', style: 'single', scheme: 'molymod', custom: {}, singleCol: 0x9a9a9a, stickCol: null, clearance: null };
+/* colour schemes: element -> 0xRRGGBB. 'molymod' is the classic model-kit palette, 'jmol' the usual CPK/Jmol colours, 'single' one colour for everything. Per-element overrides go in opt.custom. */
+const MOLYMOD = { H: 0xf4f4f4, C: 0x2a2a2a, N: 0x2f5fd0, O: 0xd62828, F: 0x7ddc7d, Cl: 0x2fa84f, Br: 0x8b2f1f, I: 0x7a2fb5, S: 0xf2d21b, P: 0xf28c1b, B: 0xe8b090, Si: 0xb8a070, Na: 0xab5cf2, K: 0x8f40d4, Mg: 0x2e8b3a, Ca: 0x3d9a3d, Fe: 0xb85a28, Zn: 0x7d80b0, Cu: 0xc88033, Se: 0xe89b30 };
+const SCHEMES = { molymod: 'Classic kit: black C, white H, red O, blue N', jmol: 'Jmol / CPK: grey C', single: 'One colour' };
+function colorFor(el, o) { o = o || {}; if (o.custom && o.custom[el] !== undefined && o.custom[el] !== null) return o.custom[el]; const sc = o.scheme || 'molymod'; if (sc === 'single') return o.singleCol !== undefined ? o.singleCol : 0x9a9a9a; if (sc === 'jmol') return Ligand.info(el)[3]; return MOLYMOD[el] !== undefined ? MOLYMOD[el] : Ligand.info(el)[3]; }
 /* ---------- layout: atoms to balls, bonds to sticks ---------- */
 function layout(lig, opt) {
   const o = Object.assign({}, DEFAULTS, opt), P = Object.assign({}, PROFILES[o.profile] || PROFILES.fdm04, o.custom || {});
   const keep = []; lig.atoms.forEach((a, i) => { if (o.hydrogens || a.el !== 'H') keep.push(i); });
   const idx = new Map(keep.map((i, k) => [i, k])), origin = o.origin || [0, 0, 0], s = o.scale;
-  const atoms = keep.map(i => { const a = lig.atoms[i], inf = Ligand.info(a.el); return { src: i, el: a.el, name: a.name || '', p: [(a.x - origin[0]) * s, (a.y - origin[1]) * s, (a.z - origin[2]) * s], r: Math.max(0.05, inf[2] * o.ballFrac * s), col: inf[3] }; });
+  const atoms = keep.map(i => { const a = lig.atoms[i], inf = Ligand.info(a.el); return { src: i, el: a.el, name: a.name || '', p: [(a.x - origin[0]) * s, (a.y - origin[1]) * s, (a.z - origin[2]) * s], r: Math.max(0.05, inf[2] * o.ballFrac * s), col: colorFor(a.el, o) }; });
   let bonds = []; for (const [i, j] of lig.bonds) if (idx.has(i) && idx.has(j)) bonds.push([idx.get(i), idx.get(j)]);
   const comps = Ligand.components(atoms.length, bonds); let bridges = [];
   if (comps.length > 1 && o.bridge) bridges = bridgeFragments(atoms, comps);
@@ -184,7 +188,7 @@ function suggest(lig, opt) {
 /* ---------- the whole model ---------- */
 function build(lig, opt) {
   const o = Object.assign({}, DEFAULTS, opt), c = Ligand.centroid(lig.atoms.filter(a => o.hydrogens || a.el !== 'H').length ? lig.atoms.filter(a => o.hydrogens || a.el !== 'H') : lig.atoms);
-  const L = layout(lig, Object.assign({}, o, { origin: c })); L.centre = c;
+  const L = layout(lig, Object.assign({}, o, { origin: c }, o.style === 'kit' ? { bridge: false } : {})); L.centre = c;
   const orient = chooseOrientation(L, o.orient, o.up); applyRotation(L, orient.R);
   const t = bedPlacement(L);
   if (o.plate) { const b = bbox(L), m = 3; L.plateBox = { lo: [b.lo[0] - m, b.lo[1] - m, 0], hi: [b.hi[0] + m, b.hi[1] + m, L.P.plate], r: Math.min(3, (b.hi[0] - b.lo[0]) / 4) }; }
@@ -194,7 +198,44 @@ function build(lig, opt) {
   L.transform = { scale: L.scale, centre: c, R: L.R, t, note: 'x_print_mm = R * scale * (x_input_A - centre) + t  (rigid rotation, so the pose is preserved)' };
   return L;
 }
+
+/* ---------- kit of parts (Molymod style) ----------
+   Every atom becomes a ball with a round socket for each bond, and every bond becomes a separate peg that plugs into two sockets.
+   The assembled kit has exactly the same atom positions as the single-piece model, so the pose is the same. Parts are laid out on the bed. */
+function kit(L) {
+  const P = L.P, o = L.o, clr = o.clearance !== null && o.clearance !== undefined ? o.clearance : P.clear, parts = [], checks = [];
+  const nb = L.atoms.map(() => []);
+  L.sticks.forEach((st, k) => { if (st.bridge) return; nb[st.a].push({ k, o: st.b }); nb[st.b].push({ k, o: st.a }); });
+  const depth = (r, rs) => Math.min(0.72 * r, Math.max(3, 3 * rs));
+  const rot = (R, v) => mv(R, v), flatOf = r => Math.min(P.flat, 0.4 * r);
+  L.atoms.forEach((a, i) => {
+    const sk = nb[i].map(n => { const st = L.sticks[n.k], dir = norm(sub(L.atoms[n.o].p, a.p)); return { dir, rs: st.r, sd: depth(a.r, st.r) }; });
+    let R = I3(); if (sk.length) { let best = null; for (const d of fib(240)) { let m = 4; for (const s of sk) m = Math.min(m, Math.acos(Math.max(-1, Math.min(1, dot(s.dir, d))))); if (!best || m > best.m) best = { m, d }; } R = rotFromTo(best.d, [0, 0, -1]); }
+    const fl = flatOf(a.r), c = [0, 0, a.r - fl], holes = sk.map(s => { const d = rot(R, s.dir); return { a: [c[0] + d[0] * (a.r - s.sd), c[1] + d[1] * (a.r - s.sd), c[2] + d[2] * (a.r - s.sd)], b: [c[0] + d[0] * (a.r + 3), c[1] + d[1] * (a.r + 3), c[2] + d[2] * (a.r + 3)], r: s.rs + clr }; });
+    parts.push({ kind: 'ball', name: a.el + ' atom ' + (i + 1), el: a.el, key: 'b' + i, L: { atoms: [{ p: c, r: a.r, col: a.col, el: a.el }], sticks: [], supportsPlan: [], bedZ: 0, plateBox: null, holes, o: { fillet: 0, stickCol: o.stickCol }, stickD: L.stickD, bbox: { lo: [-a.r, -a.r, -fl], hi: [a.r, a.r, 2 * a.r - fl], x: 2 * a.r, y: 2 * a.r, z: 2 * a.r } }, w: 2 * a.r, h: 2 * a.r });
+    const minNeck = sk.reduce((m, s) => Math.min(m, a.r - s.sd), 9); if (sk.length && minNeck < 1.2) checks.push({ id: 'neck' + i, level: 'warn', title: 'Thin wall at ' + a.el + ' ' + (i + 1), detail: 'A socket leaves only ' + minNeck.toFixed(1) + ' mm of ball. Increase the ball size or the scale.' });
+  });
+  const sticks = L.sticks.filter(s => !s.bridge), seen = new Map(); let minVis = 1e9;
+  sticks.forEach((st, k) => {
+    const A = L.atoms[st.a], B = L.atoms[st.b], D = len(sub(A.p, B.p)), vis = D - A.r - B.r, sdA = depth(A.r, st.r), sdB = depth(B.r, st.r); minVis = Math.min(minVis, vis);
+    const Lc = Math.max(1.5, vis) + sdA + sdB - 0.1, r = st.r, fl = Math.min(P.flat, 0.4 * r), cz = r - fl, ex = Math.max(r, 0.01);
+    const key = [A.el, B.el, Lc.toFixed(2), r.toFixed(2)].join('|');
+    parts.push({ kind: 'stick', name: 'Bond ' + A.el + '-' + B.el + ' ' + (k + 1), el: A.el + B.el, key, len: Lc, rad: r, L: { atoms: [{ p: [ex, 0, cz], r: 0.02, col: A.col }, { p: [Math.max(Lc - ex, ex), 0, cz], r: 0.02, col: B.col }], sticks: [{ a: 0, b: 1, r, bridge: false }], supportsPlan: [], bedZ: 0, plateBox: null, o: { fillet: 0, stickCol: o.stickCol }, stickD: 2 * r, bbox: { lo: [0, -r, -fl], hi: [Lc, r, 2 * r - fl], x: Lc, y: 2 * r, z: 2 * r - fl } }, w: Lc, h: 2 * r });
+  });
+  if (minVis < 1.0) checks.push({ id: 'gap', level: 'warn', title: 'Balls nearly touch', detail: 'The visible bond is only ' + Math.max(0, minVis).toFixed(1) + ' mm in the shortest place. Use a bigger scale or smaller balls.' });
+  const thin = P.minStick; if (L.stickD < thin - 1e-9) checks.push({ id: 'pegthin', level: 'fail', title: 'Pegs too thin', detail: 'Peg diameter ' + L.stickD.toFixed(2) + ' mm; this printer needs at least ' + thin + ' mm.' }); else checks.push({ id: 'pegok', level: 'ok', title: 'Peg diameter ' + L.stickD.toFixed(2) + ' mm', detail: 'Sockets are ' + (2 * clr).toFixed(2) + ' mm wider than the pegs (clearance ' + clr + ' mm each side). Increase it if pegs are tight after printing.' });
+  const rmin = Math.min(...L.atoms.map(a => a.r)); if (rmin * 2 < P.minBall) checks.push({ id: 'ballsmall', level: 'fail', title: 'Smallest ball too small', detail: 'A ball is ' + (rmin * 2).toFixed(1) + ' mm across; needs ' + P.minBall + ' mm or more.' }); else checks.push({ id: 'ballok', level: 'ok', title: 'Smallest ball ' + (rmin * 2).toFixed(1) + ' mm', detail: 'Large enough for the sockets.' });
+  /* shelf layout on the bed */
+  const gap = 3, rowW = Math.min(P.bed[0], 220) - 2 * gap, order = parts.map((p, i) => i).sort((a, b) => parts[b].h - parts[a].h || parts[b].w - parts[a].w); let x = gap, y = gap, rowH = 0, maxX = 0;
+  for (const i of order) { const p = parts[i]; if (x + p.w > rowW && x > gap) { x = gap; y += rowH + gap; rowH = 0; } p.at = [x, y]; x += p.w + gap; rowH = Math.max(rowH, p.h); maxX = Math.max(maxX, x); }
+  const plate = { x: maxX, y: y + rowH + gap, z: Math.max(...parts.map(p => p.L.bbox.hi[2])) };
+  if (plate.x > P.bed[0] || plate.y > P.bed[1]) checks.push({ id: 'platefit', level: 'fail', title: 'Parts do not fit one build plate', detail: 'The layout needs ' + plate.x.toFixed(0) + ' x ' + plate.y.toFixed(0) + ' mm; the bed is ' + P.bed[0] + ' x ' + P.bed[1] + ' mm. Print in batches or reduce the scale.' }); else checks.push({ id: 'platefit', level: 'ok', title: 'All parts fit one plate', detail: plate.x.toFixed(0) + ' x ' + plate.y.toFixed(0) + ' mm.' });
+  const balls = {}, pegs = {}; for (const p of parts) { if (p.kind === 'ball') balls[p.el] = (balls[p.el] || 0) + 1; else { const k = p.len.toFixed(1) + ' mm'; pegs[k] = (pegs[k] || 0) + 1; } }
+  const f = checks.filter(c => c.level === 'fail').length, w = checks.filter(c => c.level === 'warn').length;
+  const grade = f ? { level: 'poor', label: 'Not printable as set', text: f + ' problem' + (f > 1 ? 's' : '') + ' to fix (red).' } : w ? { level: 'good', label: 'Good to print', text: w + ' point' + (w > 1 ? 's' : '') + ' to note (orange).' } : { level: 'excellent', label: 'Ready to print', text: 'All checks pass.' };
+  return { parts, plate, checks, grade, clearance: clr, balls, pegs, count: parts.length };
+}
 /* 4x4 row-major matrix from input Angstrom coordinates to print millimetres */
 function matrix(L) { const R = L.R, s = L.scale, c = L.centre, t = L.t; const m = []; for (let i = 0; i < 3; i++) { m.push([R[i][0] * s, R[i][1] * s, R[i][2] * s, t[i] - s * (R[i][0] * c[0] + R[i][1] * c[1] + R[i][2] * c[2])]); } m.push([0, 0, 0, 1]); return m; }
-return { PROFILES, DEFAULTS, layout, build, suggest, matrix, bbox, grade, rotFromTo, samples, chooseOrientation, hull2, insideHull, planSupports };
+return { SCHEMES, MOLYMOD, colorFor, kit, PROFILES, DEFAULTS, layout, build, suggest, matrix, bbox, grade, rotFromTo, samples, chooseOrientation, hull2, insideHull, planSupports };
 });

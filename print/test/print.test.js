@@ -45,6 +45,22 @@ for (const [o, q] of [[{ scale: 5, orient: 'pose' }, 'draft'], [{ scale: 5, orie
   const stl = X.toSTL(mesh, 'x'), dv = new DataView(stl); ok(dv.getUint32(80, true) === st.triangles && stl.byteLength === 84 + 50 * st.triangles, 'binary STL has the right size');
   const ply = X.toPLY(mesh); ok(new TextDecoder().decode(new Uint8Array(ply, 0, 40)).startsWith('ply'), 'PLY header');
 }
+/* colours */
+{ const m = M.build(sdf, { scale: 6 }); const cc = e => m.atoms.find(a => a.el === e).col; ok(cc('C') === 0x2a2a2a && cc('O') === 0xd62828 && cc('N') === 0x2f5fd0, 'default scheme: black C, red O, blue N'); ok(M.colorFor('H', {}) === 0xf4f4f4, 'white H');
+  const j = M.build(sdf, { scale: 6, scheme: 'jmol' }); ok(j.atoms.find(a => a.el === 'C').col === 0x909090, 'jmol scheme: grey C'); const o = M.build(sdf, { scale: 6, custom: { O: 0x00ff00 } }); ok(o.atoms.find(a => a.el === 'O').col === 0x00ff00, 'per-element override');
+  const one = M.build(sdf, { scale: 6, scheme: 'single', singleCol: 0x123456 }); ok(one.atoms.every(a => a.col === 0x123456), 'single colour');
+  const mesh = X.build(m, { quality: 'draft' }); const seen = new Set(); for (let i = 0; i < mesh.col.length; i += 3) seen.add(mesh.col[i] + ',' + mesh.col[i + 1] + ',' + mesh.col[i + 2]); ok(seen.has('42,42,42') && seen.has('214,40,40'), 'mesh carries the atom colours');
+  const sc = X.build(M.build(sdf, { scale: 6, stickCol: 0xd8d8d8 }), { quality: 'draft' }); let grey = 0; for (let i = 0; i < sc.col.length; i += 3) if (sc.col[i] === 216 && sc.col[i + 1] === 216) grey++; ok(grey > 100, 'sticks take a single colour when asked'); }
+/* kit of parts */
+{ const m = M.build(sdf, { scale: 10, style: 'kit', hydrogens: false }), k = M.kit(m); const nPeg = m.sticks.filter(s => !s.bridge).length; ok(k.count === m.atoms.length + nPeg, 'kit: one ball per atom and one peg per bond (' + k.count + ')'); ok(!m.sticks.some(s => s.bridge), 'kit: no bridges');
+  const b0 = k.parts.find(p => p.kind === 'ball' && p.L.holes.length >= 3); ok(!!b0, 'kit: balls have a socket per bond'); const hr = b0.L.holes[0].r, st = k.parts.find(p => p.kind === 'stick'); ok(near(hr - st.rad, k.clearance, 1e-9), 'kit: socket is wider than the peg by the clearance');
+  const kk = X.buildKit(k, { quality: 'draft' }), s = kk.stats; ok(s.watertight && s.bodies === k.count, 'kit mesh: every part is its own watertight body (' + s.bodies + ')'); ok(s.size[0] <= 220 && s.size[1] <= 220, 'kit plate fits the bed');
+  const ball = k.parts.find(p => p.kind === 'ball' && p.L.holes.length >= 3), r = ball.L.atoms[0].r, bm = X.build(ball.L, { quality: 'standard', cell: 0.3, fillet: 0 }); ok(bm.stats.volume < 4 / 3 * Math.PI * r ** 3 * 0.98, 'kit: sockets are cut out of the ball');
+  /* assembled kit geometry equals the pose: peg length reaches into both sockets */
+  const A = m.atoms, e = m.sticks[0], D = Math.hypot(...[0, 1, 2].map(i => A[e.a].p[i] - A[e.b].p[i])); const pk = k.parts.find(p => p.kind === 'stick'); ok(pk.len > 0 && pk.len < D, 'kit: peg is shorter than the bond centre distance'); }
+/* 3MF */
+{ const m = M.build(sdf, { scale: 6 }), mesh = X.build(m, { quality: 'draft' }), z = X.toThreeMF(mesh, 'imatinib'); ok(z[0] === 0x50 && z[1] === 0x4b, '3MF is a zip'); const txt = Buffer.from(z).toString('latin1'); ok(txt.includes('3D/3dmodel.model') && txt.includes('[Content_Types].xml') && txt.includes('_rels/.rels'), '3MF has the three required parts'); ok(txt.includes('unit="millimeter"') && txt.includes('displaycolor="#D62828FF"'), '3MF is in mm and carries the colours');
+  const nt = (txt.match(/<triangle /g) || []).length; ok(nt === mesh.stats.triangles, '3MF triangle count matches the mesh (' + nt + ')'); ok(X.crc32(new TextEncoder().encode('123456789')) === 0xCBF43926, 'CRC-32 check value'); }
 /* a single ball is a sphere */
 { const one = L.make({ name: 'one', atoms: [{ el: 'C', x: 0, y: 0, z: 0 }], bonds: [] }), m = M.build(one, { scale: 10, flat: false, supports: false }), mesh = X.build(m, { quality: 'fine', fillet: 0 }), r = m.atoms[0].r, exact = 4 / 3 * Math.PI * r ** 3; ok(near(mesh.stats.volume / exact, 1, 0.03), 'single atom: mesh volume matches the sphere (' + (mesh.stats.volume / exact).toFixed(3) + ')'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
