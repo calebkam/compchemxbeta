@@ -53,7 +53,7 @@ function recompute() {
   if (!lig) return; L = M.build(lig, opts()); K = O.style === 'kit' ? M.kit(L) : null; const bb = M.bbox(L), sg = M.suggest(lig, O);
   $('#modinfo').innerHTML = '<dl><dt>Size</dt><dd>' + bb.x.toFixed(1) + ' × ' + bb.y.toFixed(1) + ' × ' + bb.z.toFixed(1) + ' mm</dd><dt>Ball radius</dt><dd>' + Math.min(...L.atoms.map(a => a.r)).toFixed(1) + '–' + Math.max(...L.atoms.map(a => a.r)).toFixed(1) + ' mm</dd><dt>Stick width</dt><dd>' + L.stickD.toFixed(2) + ' mm</dd><dt>Atoms / sticks</dt><dd>' + L.atoms.length + ' / ' + L.sticks.length + '</dd>' + (K ? '<dt>Kit</dt><dd>' + K.count + ' parts (' + Object.entries(K.balls).map(([e, n]) => n + ' ' + e).join(', ') + ' balls, ' + (K.count - L.atoms.length) + ' pegs)</dd><dt>Plate</dt><dd>' + K.plate.x.toFixed(0) + ' × ' + K.plate.y.toFixed(0) + ' mm</dd>' : '<dt>Supports</dt><dd>' + L.supportsPlan.length + '</dd>') + '</dl>';
   $('#scalenote').textContent = 'At this printer, a scale from ' + sg.minScale + ' to ' + sg.maxScale + ' mm per Å works (smaller breaks sticks, larger exceeds the build volume).';
-  $('#g-single').hidden = !!K; $('#g-kit').hidden = !K; $('#stylenote').textContent = K ? 'Balls with a socket for every bond, and separate pegs that plug in, like a Molymod kit. Assembled, the atoms sit exactly where they do in the pose. Parts are laid out on one build plate.' : 'One solid model of the ligand, ready to print as it is.'; $$('#o-style button').forEach(b => b.classList.toggle('on', b.dataset.st === O.style));
+  $('#g-single').hidden = !!K; $('#g-kit').hidden = !K; $('#stylenote').textContent = K ? 'Balls with a socket for every bond, and separate pegs that plug in, like a Molymod kit. Assembled, the atoms sit exactly where they do in the pose. Parts are laid out on one build plate.' : 'One solid model of the ligand, ready to print as it is.'; $$('#o-style button').forEach(b => b.classList.toggle('on', b.dataset.st === O.style)); $$('#o-lay button').forEach(b => b.classList.toggle('on', b.dataset.l === O.kitLayout));
   renderChecks(); if (mode === 'print') schedule(); else info();
 }
 function renderChecks() {
@@ -65,6 +65,7 @@ function renderChecks() {
 const FIX = {
   fit: ['Fit to the build volume', () => { const sg = M.suggest(lig, O); setScale(sg.maxScale); }],
   scale: ['Use the smallest working scale', () => { setScale(M.suggest(lig, O).minScale + 0.2); }],
+  packed: ['Use the packed layout', () => { O.kitLayout = 'packed'; recompute(); }],
   plate: ['Add a base plate', () => { $('#o-plate').checked = true; O.plate = true; recompute(); }],
   flat: ['Turn on the flat bottom', () => { $('#o-flat').checked = true; O.flat = true; recompute(); }],
   bridge: ['Bridge the pieces', () => { $('#o-bridge').checked = true; O.bridge = true; recompute(); }],
@@ -79,7 +80,7 @@ function info() {
 /* ---------- views ---------- */
 function showMode(m) {
   mode = m; $$('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); if (!lig || !viewer) return;
-  if (m === 'pose') { viewer.showPose(lig, ctx, { colorOf, hydrogens: O.hydrogens, ballFrac: O.ballFrac, protein: $('#c-prot').checked, cartoon: $('#o-cart').checked, pocket: +$('#o-pocket').value }); info(); }
+  if (m === 'pose') { viewer.showPose(lig, ctx, { labels: $('#c-num').checked, colorOf, hydrogens: O.hydrogens, ballFrac: O.ballFrac, protein: $('#c-prot').checked, cartoon: $('#o-cart').checked, pocket: +$('#o-pocket').value }); info(); }
   else buildPreview();
 }
 function key() { return JSON.stringify([lig.id, O, L.t]); }
@@ -89,7 +90,7 @@ function buildMesh(quality) {
 }
 function buildPreview() {
   $('#busy').hidden = false;
-  setTimeout(() => { if (mode !== 'print') { $('#busy').hidden = true; return; } const m = buildMesh('draft'); viewer.showPrint(L, m, M.PROFILES[O.profile].bed); showMeshInfo(m, 'draft'); info(); $('#busy').hidden = true; }, 20);
+  setTimeout(() => { if (mode !== 'print') { $('#busy').hidden = true; return; } const m = buildMesh(K ? 'standard' : 'draft'); viewer.showPrint(L, m, M.PROFILES[O.profile].bed, K && $('#c-num').checked ? K.parts.map(p => ({ t: p.label, p: p.labelAt, size: p.kind === 'ball' ? Math.max(2.2, L.atoms[p.ai].r * 0.9) : 1.8 })) : null); showMeshInfo(m, K ? 'standard' : 'draft'); info(); $('#busy').hidden = true; }, 20);
 }
 function schedule() { clearTimeout(timer); timer = setTimeout(buildPreview, 350); }
 function showMeshInfo(m, q) { const s = m.stats, c = $('#meshinfo'); c.hidden = false; c.innerHTML = '<dl><dt>Mesh (' + q + ')</dt><dd>' + s.triangles.toLocaleString() + ' triangles</dd><dt>Volume</dt><dd>' + (s.volume / 1000).toFixed(2) + ' cm³</dd><dt>Watertight</dt><dd>' + (s.watertight && s.bodies === (s.expectedBodies || 1) ? (s.kit ? 'yes, ' + s.bodies + ' separate parts' : 'yes, one body') : 'no (' + s.openEdges + ' open edges, ' + s.bodies + ' bodies)') + '</dd><dt>Built in</dt><dd>' + s.ms + ' ms</dd></dl>' + (s.coarse ? '<p class="note">The grid is coarse for these sticks; choose Fine quality for the final file.</p>' : ''); }
@@ -108,7 +109,7 @@ function report() {
   return ['CCX Print report', 'Source: ' + srcName + ', ligand ' + lig.name + (lig.chain ? ' chain ' + lig.chain : '') + (lig.num ? ' ' + lig.num : ''), 'Formula: ' + lig.formula + ', ' + lig.atoms.length + ' atoms, ' + lig.bonds.length + ' bonds (' + lig.bondSource + ')', '',
     'Scale: ' + O.scale + ' mm per angstrom', 'Ball radius: ' + (O.ballFrac * 100).toFixed(0) + '% of van der Waals', 'Stick width: ' + L.stickD.toFixed(2) + ' mm', 'Size: ' + bb.x.toFixed(1) + ' x ' + bb.y.toFixed(1) + ' x ' + bb.z.toFixed(1) + ' mm',
     'Build style: ' + (K ? 'kit of parts (Molymod style)' : 'single piece'), 'Colours: ' + M.SCHEMES[O.scheme] + (Object.keys(O.custom).length ? ' (with overrides)' : ''), 'Printer: ' + P.name, 'Orientation: ' + (O.orient === 'pose' ? 'as in the bound pose' : 'best for printing'), 'Supports: ' + L.supportsPlan.length + ' pillars; base plate ' + (O.plate ? 'yes' : 'no') + '; flat bottom ' + (O.flat ? 'yes' : 'no'), '',
-    ...(K ? ['Kit: ' + K.count + ' parts, peg-to-socket gap ' + K.clearance + ' mm each side', ' Balls: ' + Object.entries(K.balls).map(([e, n]) => n + ' x ' + e).join(', '), ' Pegs: ' + Object.entries(K.pegs).map(([l, n]) => n + ' x ' + l).join(', '), ''] : []), 'Grade: ' + (K ? K.grade : L.grade).label, ...(K ? K.checks : L.checks).map(c => ' [' + c.level + '] ' + c.title + ': ' + c.detail), '', 'Pose matrix (input angstrom -> print mm):', ...T.map(r => r.map(v => v.toFixed(6)).join('  ')), ''].join('\n');
+    ...(K ? ['Kit: ' + K.count + ' parts, layout ' + O.kitLayout + ', peg-to-socket gap ' + K.clearance + ' mm each side', ' Balls: ' + Object.entries(K.balls).map(([e, n]) => n + ' x ' + e).join(', '), ' Pegs: ' + Object.entries(K.pegs).map(([l, n]) => n + ' x ' + l).join(', '), ''] : []), 'Grade: ' + (K ? K.grade : L.grade).label, ...(K ? K.checks : L.checks).map(c => ' [' + c.level + '] ' + c.title + ': ' + c.detail), '', 'Pose matrix (input angstrom -> print mm):', ...T.map(r => r.map(v => v.toFixed(6)).join('  ')), ''].join('\n');
 }
 /* ---------- wiring ---------- */
 function bind() {
@@ -131,6 +132,8 @@ function bind() {
   const sel = $('#o-prof'); for (const k in M.PROFILES) { const o = document.createElement('option'); o.value = k; o.textContent = M.PROFILES[k].name; sel.append(o); } sel.onchange = e => { O.profile = e.target.value; recompute(); };
   $$('#o-orient button').forEach(b => b.onclick = () => { O.orient = b.dataset.o; $$('#o-orient button').forEach(x => x.classList.toggle('on', x === b)); recompute(); });
   [['#o-sup', 'supports'], ['#o-flat', 'flat'], ['#o-plate', 'plate'], ['#o-bridge', 'bridge']].forEach(([s, k]) => $(s).onchange = e => { O[k] = e.target.checked; recompute(); });
+  $$('#o-lay button').forEach(b => b.onclick = () => { O.kitLayout = b.dataset.l; mesh = null; meshKey = ''; recompute(); });
+  $('#c-num').onchange = () => { if (mode === 'pose') showMode('pose'); else buildPreview(); };
   $$('#o-style button').forEach(b => b.onclick = () => { O.style = b.dataset.st; mesh = null; meshKey = ''; recompute(); });
   const ss = $('#o-scheme'); for (const k in M.SCHEMES) { const o = document.createElement('option'); o.value = k; o.textContent = M.SCHEMES[k]; ss.append(o); }
   ss.onchange = e => { O.scheme = e.target.value; O.custom = {}; $('#o-single').hidden = O.scheme !== 'single'; elementPickers(); colourChanged(); };

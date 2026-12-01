@@ -17,6 +17,9 @@ function create(host, THREE, Ligand, PDB, Cartoon) {
   const up = new T.Vector3(0, 1, 0);
   const col = c => new T.Color(c[0] / 255, c[1] / 255, c[2] / 255);
   function cyl(g, a, b, r, color, geo) { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), m = new T.Mesh(geo, new T.MeshPhongMaterial({ color })); m.position.copy(A.clone().add(B).multiplyScalar(0.5)); m.scale.set(r, d.length(), r); m.quaternion.setFromUnitVectors(up, d.normalize()); g.add(m); }
+  function labelSprite(text, size, bg) { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 192; c.height = 96; x.font = '700 54px IBM Plex Sans, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.lineJoin = 'round'; x.strokeStyle = '#111'; x.fillStyle = '#fff'; x.strokeText(text, 96, 50); x.fillText(text, 96, 50);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, transparent: true })); sp.scale.set(size * 2, size, 1); sp.renderOrder = 10; return sp; }
+  function addLabels(list, size) { if (!list || !list.length) return; const g = new T.Group(); for (const l of list) { const sp = labelSprite(l.t, l.size || size); sp.position.set(l.p[0], l.p[1], l.p[2]); g.add(sp); } add(g); }
   /* ---------- pose view, Angstrom ---------- */
   function ballStick(g, atoms, bonds, rScale, stickR, colorOf) {
     const cf = el => new T.Color(colorOf ? colorOf(el) : Ligand.info(el)[3]);
@@ -39,15 +42,18 @@ function create(host, THREE, Ligand, PDB, Cartoon) {
       const cg2 = new T.CylinderGeometry(1, 1, 1, 6, 1, true); for (const [i, j] of pb) cyl(pg, [pa[i].x, pa[i].y, pa[i].z], [pa[j].x, pa[j].y, pa[j].z], 0.07, 0x9aa0aa, cg2); add(pg);
       st.nearRes = near.length;
     }
+    if (opt.labels) addLabels(lig.atoms.map((a, i) => ({ t: String(i + 1), p: [a.x, a.y, a.z + 0.0] })).filter((l, i) => opt.hydrogens || lig.atoms[i].el !== 'H'), 0.8);
     let rad = 0; for (const a of lig.atoms) rad = Math.max(rad, Math.hypot(a.x - c[0], a.y - c[1], a.z - c[2])); st.rad = Math.max(5, rad + 2); fit();
   }
   /* ---------- print preview, mm, z up ---------- */
-  function showPrint(L, mesh, bedSize) {
+  function showPrint(L, mesh, bedSize, labels) {
     clear(); st.mode = 'print'; inner.rotation.set(-Math.PI / 2, 0, 0);
     const lo = mesh.stats.lo, hi = mesh.stats.hi, cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2, sz = Math.max(hi[0] - lo[0], hi[1] - lo[1]);
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(mesh.pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(root.PrintMesh.normals(mesh), 3));
-    const cf = new Float32Array(mesh.col.length); for (let i = 0; i < cf.length; i++) cf[i] = mesh.col[i] / 255; geo.setAttribute('color', new T.BufferAttribute(cf, 3)); geo.setIndex(new T.BufferAttribute(mesh.idx, 1));
+    const geo = new T.BufferGeometry();
+    if (mesh.stats && mesh.stats.kit) { const cn = root.PrintMesh.creaseNormals(mesh, 40), cf2 = new Float32Array(cn.col.length); for (let i = 0; i < cf2.length; i++) cf2[i] = cn.col[i] / 255; geo.setAttribute('position', new T.BufferAttribute(cn.pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(cn.nor, 3)); geo.setAttribute('color', new T.BufferAttribute(cf2, 3)); }
+    else { geo.setAttribute('position', new T.BufferAttribute(mesh.pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(root.PrintMesh.normals(mesh), 3)); const cf = new Float32Array(mesh.col.length); for (let i = 0; i < cf.length; i++) cf[i] = mesh.col[i] / 255; geo.setAttribute('color', new T.BufferAttribute(cf, 3)); geo.setIndex(new T.BufferAttribute(mesh.idx, 1)); }
     add(new T.Mesh(geo, new T.MeshPhongMaterial({ vertexColors: true, shininess: 35 })));
+    if (labels) addLabels(labels.map(l => ({ t: l.t, p: l.p, size: l.size })), 3);
     const half = Math.min(bedSize ? Math.min(bedSize[0], bedSize[1]) / 2 : 1e9, Math.max(40, sz * 0.85 + 12)), n = 10, gl = [];
     for (let k = -n; k <= n; k++) { const t = half * k / n; gl.push(cx - half, cy + t, 0, cx + half, cy + t, 0, cx + t, cy - half, 0, cx + t, cy + half, 0); }
     const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gl, 3)); add(new T.LineSegments(gg, new T.LineBasicMaterial({ color: new T.Color(css('--line') || '#3A3835'), transparent: true, opacity: 0.9 })));

@@ -10,7 +10,7 @@ function primitives(L) {
   const floor = L.bedZ || 0;
   for (const p of L.supportsPlan || []) { const top = p.top, bot = Math.max(floor - 0.5, p.bottom - (p.onSolid ? 0.3 : 0.6)), tipL = Math.min(2.2, (top - bot) * 0.6); cone.push({ a: [p.x, p.y, bot], b: [p.x, p.y, top - tipL], r: p.rp, tipA: [p.x, p.y, top - tipL], tipB: [p.x, p.y, top], r1: p.rp, r2: p.tip }); }
   if (L.plateBox) box.push(L.plateBox);
-  return { sph, cap, cone, box, holes: L.holes || [] };
+  return { sph, cap, cone, box, holes: L.holes || [], pegs: L.pegs || [] };
 }
 const sminK = (a, b, k) => { if (k <= 0) return a < b ? a : b; const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 function chooseCell(L, quality, stickD) {
@@ -39,10 +39,15 @@ function sdf(L, h, fillet) {
     run([ta[0] - c.r1, ta[1] - c.r1, ta[2]], [tb[0] + c.r1, tb[1] + c.r1, tb[2]], h * 2, (x, y, z) => { const t = Math.max(0, Math.min(1, (z - ta[2]) / hh)), r = c.r1 + (c.r2 - c.r1) * t, dz = z < ta[2] ? ta[2] - z : z > tb[2] ? z - tb[2] : 0; return Math.max(Math.hypot(x - ta[0], y - ta[1]) - r, dz); }, 65535, 0); }
   for (const bx of P.box) { const r = bx.r || 0, c = [(bx.lo[0] + bx.hi[0]) / 2, (bx.lo[1] + bx.hi[1]) / 2, (bx.lo[2] + bx.hi[2]) / 2], e = [(bx.hi[0] - bx.lo[0]) / 2 - r, (bx.hi[1] - bx.lo[1]) / 2 - r, (bx.hi[2] - bx.lo[2]) / 2];
     run(bx.lo, bx.hi, h * 2, (x, y, z) => { const qx = Math.abs(x - c[0]) - e[0], qy = Math.abs(y - c[1]) - e[1], qz = Math.abs(z - c[2]) - e[2], dxy = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; return Math.max(dxy, qz); }, 65535, 0); }
+  /* kit pegs: a cylinder with chamfered ends so it guides into the socket */
+  for (const pg of P.pegs) { const ab = [pg.b[0] - pg.a[0], pg.b[1] - pg.a[1], pg.b[2] - pg.a[2]], ln = Math.hypot(ab[0], ab[1], ab[2]) || 1, u = [ab[0] / ln, ab[1] / ln, ab[2] / ln];
+    run([Math.min(pg.a[0], pg.b[0]) - pg.r, Math.min(pg.a[1], pg.b[1]) - pg.r, Math.min(pg.a[2], pg.b[2]) - pg.r], [Math.max(pg.a[0], pg.b[0]) + pg.r, Math.max(pg.a[1], pg.b[1]) + pg.r, Math.max(pg.a[2], pg.b[2]) + pg.r], h * 2,
+      (x, y, z) => { const rx = x - pg.a[0], ry = y - pg.a[1], rz = z - pg.a[2], t = rx * u[0] + ry * u[1] + rz * u[2], rad = Math.hypot(rx - u[0] * t, ry - u[1] * t, rz - u[2] * t), R = pg.r - Math.max(0, pg.ch - Math.min(t, ln - t)); return Math.max(rad - R, -t, t - ln); }, -1, 0,
+      (x, y, z) => { if (stk) return 65534; const t = ((x - pg.a[0]) * u[0] + (y - pg.a[1]) * u[1] + (z - pg.a[2]) * u[2]); return t < ln / 2 ? pg.ia : pg.ib; }); }
   /* sockets: cylindrical holes with a flat bottom, cut out of the union */
-  for (const hl of P.holes) { const ab = [hl.b[0] - hl.a[0], hl.b[1] - hl.a[1], hl.b[2] - hl.a[2]], ln = Math.hypot(ab[0], ab[1], ab[2]) || 1, u = [ab[0] / ln, ab[1] / ln, ab[2] / ln], m = hl.r + h;
+  for (const hl of P.holes) { const ab = [hl.b[0] - hl.a[0], hl.b[1] - hl.a[1], hl.b[2] - hl.a[2]], ln = Math.hypot(ab[0], ab[1], ab[2]) || 1, u = [ab[0] / ln, ab[1] / ln, ab[2] / ln], m = hl.r + (hl.ch || 0) + (hl.k || 0) + h;
     const [i0, i1, j0, j1, k0, k1] = span([Math.min(hl.a[0], hl.b[0]), Math.min(hl.a[1], hl.b[1]), Math.min(hl.a[2], hl.b[2])], [Math.max(hl.a[0], hl.b[0]), Math.max(hl.a[1], hl.b[1]), Math.max(hl.a[2], hl.b[2])], m);
-    for (let z = k0; z <= k1; z++) { const pz = lo[2] + z * h; for (let y = j0; y <= j1; y++) { const py = lo[1] + y * h; let o = at(i0, y, z); for (let x = i0; x <= i1; x++, o++) { const px = lo[0] + x * h, rx = px - hl.a[0], ry = py - hl.a[1], rz = pz - hl.a[2], t = rx * u[0] + ry * u[1] + rz * u[2], rad = Math.hypot(rx - u[0] * t, ry - u[1] * t, rz - u[2] * t), d = Math.max(rad - hl.r, -t, t - ln); if (-d > g[o]) g[o] = -d; } } } }
+    for (let z = k0; z <= k1; z++) { const pz = lo[2] + z * h; for (let y = j0; y <= j1; y++) { const py = lo[1] + y * h; let o = at(i0, y, z); for (let x = i0; x <= i1; x++, o++) { const px = lo[0] + x * h, rx = px - hl.a[0], ry = py - hl.a[1], rz = pz - hl.a[2], t = rx * u[0] + ry * u[1] + rz * u[2], rad = Math.hypot(rx - u[0] * t, ry - u[1] * t, rz - u[2] * t), R = hl.r + (hl.ch ? Math.max(0, Math.min(t - (hl.ts - hl.ch), hl.ch)) : 0), d = Math.max(rad - R, -t, t - ln), K = hl.k || 0, cur = g[o]; if (K > 0) { if (-d > cur - K) { const q = Math.max(K - Math.abs(cur + d), 0) / K; g[o] = Math.max(cur, -d) + q * q * K * 0.25; } } else if (-d > cur) g[o] = -d; } } } }
   /* flat bottom: everything below the bed is cut away */
   for (let z = 0; z < nz; z++) { const pz = lo[2] + z * h; if (pz >= 0) break; const o0 = z * nx * ny; for (let o = o0; o < o0 + nx * ny; o++) g[o] = Math.max(g[o], -pz); }
   /* sample at pz slightly above: make the plane exactly z = 0 */
@@ -124,12 +129,39 @@ function keepLargest(m) {
   for (let t = 0; t < I.length; t += 3) { if (find(I[t]) !== best) continue; for (let k = 0; k < 3; k++) { const v = I[t + k]; if (map[v] < 0) { map[v] = pos.length / 3; pos.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); col.push(m.col[v * 3], m.col[v * 3 + 1], m.col[v * 3 + 2]); } idx.push(map[v]); } }
   m.pos = new Float32Array(pos); m.col = new Uint8Array(col); m.idx = new Uint32Array(idx); return removed;
 }
+/* exact distance at one point, for parts made of balls, pegs, sockets and a flat bed (no fillets). Used to snap surface-net vertices onto the true surface so rims, sockets and chamfers come out crisp. */
+function pointSdf(L) {
+  const P = primitives(L), cols = null; void cols;
+  return (x, y, z) => {
+    let d = 1e9;
+    for (const s of P.sph) { const v = Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r; if (v < d) d = v; }
+    for (const pg of P.pegs) { const ab = [pg.b[0] - pg.a[0], pg.b[1] - pg.a[1], pg.b[2] - pg.a[2]], ln = Math.hypot(ab[0], ab[1], ab[2]) || 1, rx = x - pg.a[0], ry = y - pg.a[1], rz = z - pg.a[2], t = (rx * ab[0] + ry * ab[1] + rz * ab[2]) / ln, rad = Math.hypot(rx - ab[0] / ln * t, ry - ab[1] / ln * t, rz - ab[2] / ln * t), R = pg.r - Math.max(0, pg.ch - Math.min(t, ln - t)), v = Math.max(rad - R, -t, t - ln); if (v < d) d = v; }
+    for (const hl of P.holes) { const ab = [hl.b[0] - hl.a[0], hl.b[1] - hl.a[1], hl.b[2] - hl.a[2]], ln = Math.hypot(ab[0], ab[1], ab[2]) || 1, rx = x - hl.a[0], ry = y - hl.a[1], rz = z - hl.a[2], t = (rx * ab[0] + ry * ab[1] + rz * ab[2]) / ln, rad = Math.hypot(rx - ab[0] / ln * t, ry - ab[1] / ln * t, rz - ab[2] / ln * t), R = hl.r + (hl.ch ? Math.max(0, Math.min(t - (hl.ts - hl.ch), hl.ch)) : 0), v = Math.max(rad - R, -t, t - ln), K = hl.k || 0; if (K > 0) { if (-v > d - K) { const q = Math.max(K - Math.abs(d + v), 0) / K; d = Math.max(d, -v) + q * q * K * 0.25; } } else if (-v > d) d = -v; }
+    return Math.max(d, -z);
+  };
+}
+function refine(m, f, h, iters) {
+  const P = m.pos, e = Math.max(1e-3, h * 0.2), maxStep = h * 0.9;
+  for (let i = 0; i < P.length; i += 3) { let x = P[i], y = P[i + 1], z = P[i + 2];
+    for (let k = 0; k < (iters || 3); k++) { const d = f(x, y, z); if (Math.abs(d) < 1e-4) break; const gx = f(x + e, y, z) - f(x - e, y, z), gy = f(x, y + e, z) - f(x, y - e, z), gz = f(x, y, z + e) - f(x, y, z - e), gl = Math.hypot(gx, gy, gz) / (2 * e); if (gl < 1e-6) break; let s = d / gl, ux = gx / (2 * e) / gl, uy = gy / (2 * e) / gl, uz = gz / (2 * e) / gl; if (Math.abs(s) > maxStep) s = Math.sign(s) * maxStep; x -= ux * s; y -= uy * s; z -= uz * s; }
+    P[i] = x; P[i + 1] = y; P[i + 2] = z; }
+}
+/* normals that keep sharp edges: each corner averages only the neighbouring faces within the crease angle. Returns a non-indexed copy for drawing. */
+function creaseNormals(m, deg) {
+  const I = m.idx, P = m.pos, nT = I.length / 3, nV = P.length / 3, fn = new Float32Array(nT * 3), cs = Math.cos((deg || 40) * Math.PI / 180);
+  for (let t = 0; t < nT; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; fn[t * 3] = nx / l; fn[t * 3 + 1] = ny / l; fn[t * 3 + 2] = nz / l; }
+  const cnt = new Uint32Array(nV + 1); for (let i = 0; i < I.length; i++) cnt[I[i] + 1]++; for (let i = 0; i < nV; i++) cnt[i + 1] += cnt[i]; const fill = cnt.slice(0, nV), adj = new Uint32Array(I.length); for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++) adj[fill[I[t * 3 + k]]++] = t;
+  const pos = new Float32Array(nT * 9), nor = new Float32Array(nT * 9), col = new Uint8Array(nT * 9);
+  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++) { const v = I[t * 3 + k]; let sx = 0, sy = 0, sz = 0; for (let q = cnt[v]; q < cnt[v + 1]; q++) { const u = adj[q]; if (fn[u * 3] * fn[t * 3] + fn[u * 3 + 1] * fn[t * 3 + 1] + fn[u * 3 + 2] * fn[t * 3 + 2] >= cs) { sx += fn[u * 3]; sy += fn[u * 3 + 1]; sz += fn[u * 3 + 2]; } } const l = Math.hypot(sx, sy, sz) || 1, o = t * 9 + k * 3;
+    nor[o] = sx / l; nor[o + 1] = sy / l; nor[o + 2] = sz / l; pos[o] = P[v * 3]; pos[o + 1] = P[v * 3 + 1]; pos[o + 2] = P[v * 3 + 2]; col[o] = m.col[v * 3]; col[o + 1] = m.col[v * 3 + 1]; col[o + 2] = m.col[v * 3 + 2]; }
+  return { pos, nor, col };
+}
 /* ---------- build ---------- */
 function build(L, opt) {
   opt = opt || {}; const q = opt.quality || 'standard', c = chooseCell(L, q, L.stickD), h = opt.cell || c.h, t0 = Date.now();
   const F = sdf(L, h, opt.fillet !== undefined ? opt.fillet : L.o.fillet);
   const sc = L.o && L.o.stickCol !== null && L.o.stickCol !== undefined ? L.o.stickCol : null, colorOf = id => { if (id === 65535) return [170, 170, 175]; if (id === 65534) return [(sc >> 16) & 255, (sc >> 8) & 255, sc & 255]; const a = L.atoms[id]; if (!a) return [170, 170, 175]; return [(a.col >> 16) & 255, (a.col >> 8) & 255, a.col & 255]; };
-  const fixed = disambiguate(F), m = surfaceNets(F, colorOf), dropped = keepLargest(m), st = analyse(m); st.ambiguous = fixed; st.dropped = dropped;
+  const fixed = disambiguate(F), m = surfaceNets(F, colorOf), dropped = keepLargest(m); if (opt.refine) refine(m, pointSdf(L), h, 3); const st = analyse(m); st.ambiguous = fixed; st.dropped = dropped;
   if (st.volume < 0) { for (let i = 0; i < m.idx.length; i += 3) { const t = m.idx[i + 1]; m.idx[i + 1] = m.idx[i + 2]; m.idx[i + 2] = t; } st.volume = -st.volume; }
   st.cell = h; st.coarse = h > (L.stickD || 2) / 3; st.stickCells = (L.stickD || 2) / h; st.ms = Date.now() - t0; st.grid = [F.nx, F.ny, F.nz];
   m.stats = st; return m;
@@ -137,17 +169,16 @@ function build(L, opt) {
 
 /* ---------- kit of parts: one small mesh per part, laid out on the bed ---------- */
 function buildKit(K, opt) {
-  opt = opt || {}; const q = opt.quality || 'standard', div = { draft: 4, standard: 6, fine: 9 }[q] || 6, t0 = Date.now(), cache = new Map(), pos = [], col = [], idx = [], parts = [];
+  opt = opt || {}; const q = opt.quality || 'standard', div = { draft: 6, standard: 10, fine: 16 }[q] || 10, t0 = Date.now(), cache = new Map(), pos = [], col = [], idx = [], parts = [];
   const minD = Math.min(...K.parts.map(p => p.kind === 'stick' ? 2 * p.rad : p.L.stickD || 2)), h = Math.max(0.08, minD / div);
   let vol = 0, area = 0, open = 0, nonman = 0, bodies = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], ambiguous = 0;
   for (const p of K.parts) {
-    let m = p.kind === 'stick' ? cache.get(p.key) : null; if (!m) { m = build(p.L, { quality: q, cell: h, fillet: 0 }); if (p.kind === 'stick') cache.set(p.key, m); }
-    const b = p.L.bbox, ox = p.at[0] - b.lo[0], oy = p.at[1] - b.lo[1], v0 = pos.length / 3, t0i = idx.length / 3;
-    for (let i = 0; i < m.pos.length; i += 3) { pos.push(m.pos[i] + ox, m.pos[i + 1] + oy, m.pos[i + 2]); col.push(m.col[i], m.col[i + 1], m.col[i + 2]); }
+    let m = p.kind === 'stick' ? cache.get(p.key) : null; if (!m) { m = build(p.L, { quality: q, cell: h, fillet: 0, refine: true }); if (p.kind === 'stick') cache.set(p.key, m); }
+    const pl = p.place, ca = Math.cos(pl.ang), sa = Math.sin(pl.ang), v0 = pos.length / 3, t0i = idx.length / 3;
+    for (let i = 0; i < m.pos.length; i += 3) { const dx = m.pos[i] - pl.cx, dy = m.pos[i + 1] - pl.cy, X = pl.x + dx * ca - dy * sa, Y = pl.y + dx * sa + dy * ca; pos.push(X, Y, m.pos[i + 2]); col.push(m.col[i], m.col[i + 1], m.col[i + 2]); if (X < lo[0]) lo[0] = X; if (X > hi[0]) hi[0] = X; if (Y < lo[1]) lo[1] = Y; if (Y > hi[1]) hi[1] = Y; if (m.pos[i + 2] < lo[2]) lo[2] = m.pos[i + 2]; if (m.pos[i + 2] > hi[2]) hi[2] = m.pos[i + 2]; }
     for (let i = 0; i < m.idx.length; i++) idx.push(m.idx[i] + v0);
     parts.push({ name: p.name, v0, v1: pos.length / 3, t0: t0i, t1: idx.length / 3 });
     const s = m.stats; vol += s.volume; area += s.area; open += s.openEdges; nonman += s.nonManifoldEdges; bodies += s.bodies; ambiguous += s.ambiguous || 0;
-    for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], s.lo[k] + (k === 0 ? ox : k === 1 ? oy : 0)); hi[k] = Math.max(hi[k], s.hi[k] + (k === 0 ? ox : k === 1 ? oy : 0)); }
   }
   const out = { pos: new Float32Array(pos), col: new Uint8Array(col), idx: new Uint32Array(idx), parts };
   out.stats = { vertices: pos.length / 3, triangles: idx.length / 3, volume: vol, area, bodies, openEdges: open, nonManifoldEdges: nonman, watertight: open === 0 && nonman === 0, lo, hi, size: hi.map((v, i) => v - lo[i]), cell: h, coarse: false, stickCells: minD / h, ms: Date.now() - t0, parts: parts.length, ambiguous, kit: true, expectedBodies: K.parts.length };
@@ -197,5 +228,5 @@ function toPLY(m) {
   for (let t = 0; t < nT; t++) { u8[o] = 3; dv.setInt32(o + 1, m.idx[t * 3], true); dv.setInt32(o + 5, m.idx[t * 3 + 1], true); dv.setInt32(o + 9, m.idx[t * 3 + 2], true); o += 13; }
   return buf;
 }
-return { QUALITY, keepLargest, buildKit, toThreeMF, zipStore, crc32, build, sdf, surfaceNets, analyse, normals, toSTL, toPLY, chooseCell, primitives };
+return { QUALITY, creaseNormals, refine, pointSdf, keepLargest, buildKit, toThreeMF, zipStore, crc32, build, sdf, surfaceNets, analyse, normals, toSTL, toPLY, chooseCell, primitives };
 });

@@ -120,6 +120,7 @@ textarea.paste{min-height:84px;width:100%;border:1px solid var(--line);backgroun
         <div class="grp" id="g-ctx"><label class="chk"><input type="checkbox" id="c-prot" checked> Protein</label></div>
         <div class="grp"><div class="seg" id="views"><button data-v="front">Front</button><button data-v="top">Top</button><button data-v="side">Side</button><button data-v="iso">3D</button></div></div>
         <label class="chk"><input type="checkbox" id="c-spin"> Spin</label>
+        <label class="chk"><input type="checkbox" id="c-num"> Atom numbers</label>
         <div class="grp" style="margin-left:auto"><button class="btn sm" id="b-new">Open another</button><button class="btn sm" id="b-png">Save image</button></div>
       </div>
       <div id="vbox">
@@ -178,7 +179,7 @@ textarea.paste{min-height:84px;width:100%;border:1px solid var(--line);backgroun
         <div class="f"><label>Base</label><div class="v"><label class="chk"><input type="checkbox" id="o-flat" checked> flat bottom</label><label class="chk"><input type="checkbox" id="o-plate"> base plate</label></div></div>
         <div class="f"><label>Fragments</label><div class="v"><label class="chk"><input type="checkbox" id="o-bridge" checked> bridge separate pieces</label></div></div>
         </div>
-        <div id="g-kit" hidden><div class="f"><label>Fit gap</label><div class="v"><input type="number" id="o-clr" min="0" max="1" step="0.05" placeholder="auto"><span>mm each side</span></div></div><p class="note">Space between each peg and its socket. Use more if pegs are tight after printing, less if they fall out.</p></div>
+        <div id="g-kit" hidden><div class="f"><label>Part layout</label><div class="v"><div class="seg" id="o-lay"><button data-l="assembled" class="on">As assembled</button><button data-l="packed">Packed</button></div></div></div><p class="note">As assembled spreads the parts out the way the molecule is built, so you can see which goes where. Packed saves space on the bed.</p><div class="f"><label>Fit gap</label><div class="v"><input type="number" id="o-clr" min="0" max="1" step="0.05" placeholder="auto"><span>mm each side</span></div></div><p class="note">Space between each peg and its socket. Use more if pegs are tight after printing, less if they fall out.</p></div>
         <div class="f"><label>Mesh quality</label><div class="v"><select id="o-q"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="fine">Fine (slow)</option></select></div></div>
         <h4>Result</h4>
         <div id="grade"></div><div id="checks"></div>
